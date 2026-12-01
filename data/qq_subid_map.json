@@ -7382,5 +7382,137 @@
       "channel": "应用汇",
       "is_beta": false
     }
+  ],
+  "537407158": [
+    {
+      "version": "9.3.90.43625",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-01",
+      "source_url": "https://wap.pp.cn/app/dl/fs08/2026/12/01/4/110_d5ac54695f8008c0aa3f04d4a74e49e0.apk",
+      "channel": "豌豆荚",
+      "is_beta": false
+    }
+  ],
+  "537407197": [
+    {
+      "version": "9.3.90.43625",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-01",
+      "source_url": "https://wap.pp.cn/app/dl/fs08/2026/12/01/4/110_d5ac54695f8008c0aa3f04d4a74e49e0.apk",
+      "channel": "豌豆荚",
+      "is_beta": false
+    }
+  ],
+  "537407149": [
+    {
+      "version": "9.3.90.43625",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-11-30",
+      "source_url": "https://appstore.vivo.com.cn/appinfo/downloadApkFile?id=40439",
+      "channel": "vivo",
+      "is_beta": false
+    }
+  ],
+  "537407188": [
+    {
+      "version": "9.3.90.43625",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-11-30",
+      "source_url": "https://appstore.vivo.com.cn/appinfo/downloadApkFile?id=40439",
+      "channel": "vivo",
+      "is_beta": false
+    }
+  ],
+  "537407150": [
+    {
+      "version": "9.3.90.43625",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-11-26",
+      "source_url": "https://store-drcn.hispace.dbankcloud.com/dl/appdl/application/apk/54/543b30d2c17d4a5bb12936e802a42f24/com.tencent.mobileqq.2611252150.apk?maple=0&trackId=0&distOpEntity=HWSW",
+      "channel": "华为",
+      "is_beta": false
+    }
+  ],
+  "537407189": [
+    {
+      "version": "9.3.90.43625",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-11-26",
+      "source_url": "https://store-drcn.hispace.dbankcloud.com/dl/appdl/application/apk/54/543b30d2c17d4a5bb12936e802a42f24/com.tencent.mobileqq.2611252150.apk?maple=0&trackId=0&distOpEntity=HWSW",
+      "channel": "华为",
+      "is_beta": false
+    }
+  ],
+  "537407153": [
+    {
+      "version": "9.3.90.43625",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-01",
+      "source_url": "https://storedl3.heytapdownload.com/apk/202611/25/5f6583bee40a8c890b9ad0c8793f3cba.apk?sign=73e113d8ed706c86878c8259d882b602&t=6B0ECFAC&m=9a9ae4aad5b9df50736ddc61d0d6a2a3&hm=acb5f904d1415a8225a66a00c20ea624",
+      "channel": "OPPO",
+      "is_beta": false
+    }
+  ],
+  "537407192": [
+    {
+      "version": "9.3.90.43625",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-01",
+      "source_url": "https://storedl3.heytapdownload.com/apk/202611/25/5f6583bee40a8c890b9ad0c8793f3cba.apk?sign=73e113d8ed706c86878c8259d882b602&t=6B0ECFAC&m=9a9ae4aad5b9df50736ddc61d0d6a2a3&hm=acb5f904d1415a8225a66a00c20ea624",
+      "channel": "OPPO",
+      "is_beta": false
+    }
+  ],
+  "537407152": [
+    {
+      "version": "9.3.90.43625",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-11-30",
+      "source_url": "https://pfga0.market.xiaomi.com/download/AppStore/04ca86e705e154a1cbccfe637bd3a3f3e36afec60",
+      "channel": "小米",
+      "is_beta": false
+    }
+  ],
+  "537407191": [
+    {
+      "version": "9.3.90.43625",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-11-30",
+      "source_url": "https://pfga0.market.xiaomi.com/download/AppStore/04ca86e705e154a1cbccfe637bd3a3f3e36afec60",
+      "channel": "小米",
+      "is_beta": false
+    }
+  ],
+  "537407151": [
+    {
+      "version": "9.3.90.43625",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-11-30",
+      "source_url": "https://apppkg-default-drcn.hihonorcdn.com/apk/upload_adbf494eece847bfa17c233ffe66eff5.apk",
+      "channel": "荣耀",
+      "is_beta": false
+    }
+  ],
+  "537407190": [
+    {
+      "version": "9.3.90.43625",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-11-30",
+      "source_url": "https://apppkg-default-drcn.hihonorcdn.com/apk/upload_adbf494eece847bfa17c233ffe66eff5.apk",
+      "channel": "荣耀",
+      "is_beta": false
+    }
   ]
 }

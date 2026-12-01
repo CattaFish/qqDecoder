@@ -1,2 +1,2 @@
-9.3.85.43200
-https://apppkg-default-drcn.hihonorcdn.com/apk/upload_5ec39ca0851e4d3bac10dfa65274eee3.apk
+9.3.90.43625
+https://apppkg-default-drcn.hihonorcdn.com/apk/upload_adbf494eece847bfa17c233ffe66eff5.apk

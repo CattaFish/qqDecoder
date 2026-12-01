@@ -1,2 +1,2 @@
-9.3.85.43200
-https://store-drcn.hispace.dbankcloud.com/dl/appdl/application/apk/fb/fbc77d4adb9e47378694184e8e9f6a02/com.tencent.mobileqq.2611110923.apk?maple=0&trackId=0&distOpEntity=HWSW
+9.3.90.43625
+https://store-drcn.hispace.dbankcloud.com/dl/appdl/application/apk/54/543b30d2c17d4a5bb12936e802a42f24/com.tencent.mobileqq.2611252150.apk?maple=0&trackId=0&distOpEntity=HWSW
