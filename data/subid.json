@@ -1,4 +1,22 @@
 {
+  "537409185": {
+    "summary": "QQ(Pad) 9.3.95.43945-Beta",
+    "platform": "Android",
+    "version": "9.3.95.43945-Beta",
+    "is_beta": true,
+    "arch": "Pad",
+    "date": "2026-12-03",
+    "channel": "官方"
+  },
+  "537409174": {
+    "summary": "QQ 9.3.95.43945-Beta",
+    "platform": "Android",
+    "version": "9.3.95.43945-Beta",
+    "is_beta": true,
+    "arch": "Phone",
+    "date": "2026-12-03",
+    "channel": "官方"
+  },
   "537407197": {
     "summary": "QQ(Pad) 9.3.90.43625",
     "platform": "Android",
