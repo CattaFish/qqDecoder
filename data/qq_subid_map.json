@@ -7536,5 +7536,45 @@
       "channel": "官方",
       "is_beta": true
     }
+  ],
+  "537409637": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-08",
+      "source_url": "http://imtt.dd.qq.com/sjy.00022/sjy.00004/16891/apk/3513DE2516AA7C03984D812267661844.apk?fsname=com.tencent.mobileqq_9.3.95.apk",
+      "channel": "应用宝",
+      "is_beta": false
+    },
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-09",
+      "source_url": "https://imtt.dd.qq.com/sjy.20011/sjy.00004/70F9FEB84B66FE6D/16891/apk/3513DE2516AA7C03984D812267661844.apk?fsname=com.tencent.mobileqq_9.3.95.apk&csr=f760",
+      "channel": "三星",
+      "is_beta": false
+    }
+  ],
+  "537409676": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-08",
+      "source_url": "http://imtt.dd.qq.com/sjy.00022/sjy.00004/16891/apk/3513DE2516AA7C03984D812267661844.apk?fsname=com.tencent.mobileqq_9.3.95.apk",
+      "channel": "应用宝",
+      "is_beta": false
+    },
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-09",
+      "source_url": "https://imtt.dd.qq.com/sjy.20011/sjy.00004/70F9FEB84B66FE6D/16891/apk/3513DE2516AA7C03984D812267661844.apk?fsname=com.tencent.mobileqq_9.3.95.apk&csr=f760",
+      "channel": "三星",
+      "is_beta": false
+    }
   ]
 }
