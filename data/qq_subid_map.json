@@ -7555,6 +7555,15 @@
       "source_url": "https://imtt.dd.qq.com/sjy.20011/sjy.00004/70F9FEB84B66FE6D/16891/apk/3513DE2516AA7C03984D812267661844.apk?fsname=com.tencent.mobileqq_9.3.95.apk&csr=f760",
       "channel": "三星",
       "is_beta": false
+    },
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-09",
+      "source_url": "https://mobile.d.appchina.com/McDonald/e/7733792/0/0/0/1796904588744/package_17260.1796904588744",
+      "channel": "应用汇",
+      "is_beta": false
     }
   ],
   "537409676": [
@@ -7574,6 +7583,37 @@
       "date": "2026-12-09",
       "source_url": "https://imtt.dd.qq.com/sjy.20011/sjy.00004/70F9FEB84B66FE6D/16891/apk/3513DE2516AA7C03984D812267661844.apk?fsname=com.tencent.mobileqq_9.3.95.apk&csr=f760",
       "channel": "三星",
+      "is_beta": false
+    },
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-09",
+      "source_url": "https://mobile.d.appchina.com/McDonald/e/7733792/0/0/0/1796904588744/package_17260.1796904588744",
+      "channel": "应用汇",
+      "is_beta": false
+    }
+  ],
+  "537409636": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-10",
+      "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/9.3.95.44050_dcfa2460f92279af.apk",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537409675": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-10",
+      "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/9.3.95.44050_dcfa2460f92279af.apk",
+      "channel": "官方",
       "is_beta": false
     }
   ]
