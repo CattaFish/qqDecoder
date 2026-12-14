@@ -7693,5 +7693,115 @@
       "channel": "官方",
       "is_beta": false
     }
+  ],
+  "537409638": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-14",
+      "source_url": "https://appstore.vivo.com.cn/appinfo/downloadApkFile?id=40439",
+      "channel": "vivo",
+      "is_beta": false
+    }
+  ],
+  "537409677": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-14",
+      "source_url": "https://appstore.vivo.com.cn/appinfo/downloadApkFile?id=40439",
+      "channel": "vivo",
+      "is_beta": false
+    }
+  ],
+  "537409639": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-09",
+      "source_url": "https://store-drcn.hispace.dbankcloud.com/dl/appdl/application/apk/02/02083389af244fa4936a660f7029c1c3/com.tencent.mobileqq.2612090939.apk?maple=0&trackId=0&distOpEntity=HWSW",
+      "channel": "华为",
+      "is_beta": false
+    }
+  ],
+  "537409678": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-09",
+      "source_url": "https://store-drcn.hispace.dbankcloud.com/dl/appdl/application/apk/02/02083389af244fa4936a660f7029c1c3/com.tencent.mobileqq.2612090939.apk?maple=0&trackId=0&distOpEntity=HWSW",
+      "channel": "华为",
+      "is_beta": false
+    }
+  ],
+  "537409642": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-14",
+      "source_url": "https://storedl3.heytapdownload.com/apk/202612/09/b09e38ec187f1d860d45ddc2d95909c5.apk?sign=3e775428c307cf73c5def398b2faa5cd&t=6B1FDA25&m=89fe25dfe6fec6aa30f653811a08ea36&hm=c618f0fff727bdf925aebe162088a95b",
+      "channel": "OPPO",
+      "is_beta": false
+    }
+  ],
+  "537409681": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-14",
+      "source_url": "https://storedl3.heytapdownload.com/apk/202612/09/b09e38ec187f1d860d45ddc2d95909c5.apk?sign=3e775428c307cf73c5def398b2faa5cd&t=6B1FDA25&m=89fe25dfe6fec6aa30f653811a08ea36&hm=c618f0fff727bdf925aebe162088a95b",
+      "channel": "OPPO",
+      "is_beta": false
+    }
+  ],
+  "537409641": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-14",
+      "source_url": "https://pfga0.market.xiaomi.com/download/AppStore/0251e4c0d855d47a981cdd751bca7455ceeec554a",
+      "channel": "小米",
+      "is_beta": false
+    }
+  ],
+  "537409680": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-14",
+      "source_url": "https://pfga0.market.xiaomi.com/download/AppStore/0251e4c0d855d47a981cdd751bca7455ceeec554a",
+      "channel": "小米",
+      "is_beta": false
+    }
+  ],
+  "537409640": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-14",
+      "source_url": "https://apppkg-default-drcn.hihonorcdn.com/apk/upload_227685214edc4a0aba4b5f58cba3fdc1.apk",
+      "channel": "荣耀",
+      "is_beta": false
+    }
+  ],
+  "537409679": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-14",
+      "source_url": "https://apppkg-default-drcn.hihonorcdn.com/apk/upload_227685214edc4a0aba4b5f58cba3fdc1.apk",
+      "channel": "荣耀",
+      "is_beta": false
+    }
   ]
 }

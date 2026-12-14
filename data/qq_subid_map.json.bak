@@ -7616,5 +7616,82 @@
       "channel": "官方",
       "is_beta": false
     }
+  ],
+  "537408265": [
+    {
+      "version": "9.9.38.55539",
+      "platform": "Windows",
+      "arch": "X86",
+      "date": "2026-12-11",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/048c4216/QQ9.9.38.55539_x86.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537408266": [
+    {
+      "version": "9.9.38.55539",
+      "platform": "Windows",
+      "arch": "X64",
+      "date": "2026-12-11",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/048c4216/QQ9.9.38.55539_x64.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537408278": [
+    {
+      "version": "9.9.38.55539",
+      "platform": "Windows",
+      "arch": "Arm",
+      "date": "2026-12-11",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/5049c626/QQ9.9.38.55539_arm64.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537408290": [
+    {
+      "version": "7.0.6.55539",
+      "platform": "macOS",
+      "arch": "Universal",
+      "date": "2026-12-11",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/bd36531b/QQ_v7.0.6.55539.dmg",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537408302": [
+    {
+      "version": "3.2.36.55539",
+      "platform": "Linux",
+      "arch": "X64",
+      "date": "2026-12-11",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/005a66c9/linuxqq_3.2.36-55539_amd64.deb",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537408303": [
+    {
+      "version": "3.2.36.55539",
+      "platform": "Linux",
+      "arch": "Arm",
+      "date": "2026-12-11",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/005a66c9/linuxqq_3.2.36-55539_arm64.deb",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537408304": [
+    {
+      "version": "3.2.36.55539",
+      "platform": "Linux",
+      "arch": "LoongArch",
+      "date": "2026-12-11",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/005a66c9/linuxqq_3.2.36-55539_loongarch64.deb",
+      "channel": "官方",
+      "is_beta": false
+    }
   ]
 }
