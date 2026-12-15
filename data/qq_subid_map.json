@@ -7803,5 +7803,104 @@
       "channel": "荣耀",
       "is_beta": false
     }
+  ],
+  "537410756": [
+    {
+      "version": "9.9.38.55648",
+      "platform": "Windows",
+      "arch": "X86",
+      "date": "2026-12-14",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/3af70582/QQ9.9.38.55648_x86.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537410757": [
+    {
+      "version": "9.9.38.55648",
+      "platform": "Windows",
+      "arch": "X64",
+      "date": "2026-12-14",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/3af70582/QQ9.9.38.55648_x64.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537410769": [
+    {
+      "version": "9.9.38.55648",
+      "platform": "Windows",
+      "arch": "Arm",
+      "date": "2026-12-14",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/53bce5f4/QQ9.9.38.55648_arm64.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537410781": [
+    {
+      "version": "7.0.6.55648",
+      "platform": "macOS",
+      "arch": "Universal",
+      "date": "2026-12-14",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/7e4063b8/QQ_v7.0.6.55648.dmg",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537410793": [
+    {
+      "version": "3.2.36.55648",
+      "platform": "Linux",
+      "arch": "X64",
+      "date": "2026-12-14",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/c937869e/linuxqq_3.2.36-55648_amd64.deb",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537410794": [
+    {
+      "version": "3.2.36.55648",
+      "platform": "Linux",
+      "arch": "Arm",
+      "date": "2026-12-14",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/c937869e/linuxqq_3.2.36-55648_arm64.deb",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537410795": [
+    {
+      "version": "3.2.36.55648",
+      "platform": "Linux",
+      "arch": "LoongArch",
+      "date": "2026-12-14",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/c937869e/linuxqq_3.2.36-55648_loongarch64.deb",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537412625": [
+    {
+      "version": "9.5.0.44370-Beta",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-15",
+      "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/6aa846e28e657270b6f659f5ea7f074d.apk",
+      "channel": "官方",
+      "is_beta": true
+    }
+  ],
+  "537412636": [
+    {
+      "version": "9.5.0.44370-Beta",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-15",
+      "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/6aa846e28e657270b6f659f5ea7f074d.apk",
+      "channel": "官方",
+      "is_beta": true
+    }
   ]
 }
