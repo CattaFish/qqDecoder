@@ -1,2 +1,2 @@
-3.2.36.55648
-https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/c937869e/linuxqq_3.2.36-55648_loongarch64.deb
+3.2.36.55723
+https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/1f13231a/linuxqq_3.2.36-55723_loongarch64.deb
