@@ -7600,7 +7600,7 @@
       "version": "9.3.95.44050",
       "platform": "Android",
       "arch": "Phone",
-      "date": "2026-12-10",
+      "date": "2026-12-18",
       "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/9.3.95.44050_dcfa2460f92279af.apk",
       "channel": "官方",
       "is_beta": false
@@ -7611,7 +7611,7 @@
       "version": "9.3.95.44050",
       "platform": "Android",
       "arch": "Pad",
-      "date": "2026-12-10",
+      "date": "2026-12-18",
       "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/9.3.95.44050_dcfa2460f92279af.apk",
       "channel": "官方",
       "is_beta": false
@@ -7901,6 +7901,130 @@
       "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/6aa846e28e657270b6f659f5ea7f074d.apk",
       "channel": "官方",
       "is_beta": true
+    }
+  ],
+  "537410807": [
+    {
+      "version": "9.9.38.55723",
+      "platform": "Windows",
+      "arch": "X86",
+      "date": "2026-12-17",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/4bf75e37/QQ9.9.38.55723_x86.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537410808": [
+    {
+      "version": "9.9.38.55723",
+      "platform": "Windows",
+      "arch": "X64",
+      "date": "2026-12-17",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/4bf75e37/QQ9.9.38.55723_x64.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537410820": [
+    {
+      "version": "9.9.38.55723",
+      "platform": "Windows",
+      "arch": "Arm",
+      "date": "2026-12-17",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/fe006b1e/QQ9.9.38.55723_arm64.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537410844": [
+    {
+      "version": "3.2.36.55723",
+      "platform": "Linux",
+      "arch": "X64",
+      "date": "2026-12-17",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/1f13231a/linuxqq_3.2.36-55723_amd64.deb",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537410845": [
+    {
+      "version": "3.2.36.55723",
+      "platform": "Linux",
+      "arch": "Arm",
+      "date": "2026-12-17",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/1f13231a/linuxqq_3.2.36-55723_arm64.deb",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537410846": [
+    {
+      "version": "3.2.36.55723",
+      "platform": "Linux",
+      "arch": "LoongArch",
+      "date": "2026-12-17",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/1f13231a/linuxqq_3.2.36-55723_loongarch64.deb",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537413088": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-17",
+      "source_url": "http://imtt.dd.qq.com/sjy.00022/sjy.00004/16891/apk/26DD293592CAB1C3DFAC086E2A444D2C.apk?fsname=com.tencent.mobileqq_9.5.0.apk",
+      "channel": "应用宝",
+      "is_beta": false
+    },
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-19",
+      "source_url": "https://imtt.dd.qq.com/sjy.20011/sjy.00004/70F9FEB84B66FE6D/16891/apk/26DD293592CAB1C3DFAC086E2A444D2C.apk?fsname=com.tencent.mobileqq_9.5.0.apk&csr=f760",
+      "channel": "三星",
+      "is_beta": false
+    },
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-18",
+      "source_url": "https://mobile.d.appchina.com/McDonald/e/7736757/0/0/0/1797651277350/package_17430.1797651277350",
+      "channel": "应用汇",
+      "is_beta": false
+    }
+  ],
+  "537413127": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-17",
+      "source_url": "http://imtt.dd.qq.com/sjy.00022/sjy.00004/16891/apk/26DD293592CAB1C3DFAC086E2A444D2C.apk?fsname=com.tencent.mobileqq_9.5.0.apk",
+      "channel": "应用宝",
+      "is_beta": false
+    },
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-19",
+      "source_url": "https://imtt.dd.qq.com/sjy.20011/sjy.00004/70F9FEB84B66FE6D/16891/apk/26DD293592CAB1C3DFAC086E2A444D2C.apk?fsname=com.tencent.mobileqq_9.5.0.apk&csr=f760",
+      "channel": "三星",
+      "is_beta": false
+    },
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-18",
+      "source_url": "https://mobile.d.appchina.com/McDonald/e/7736757/0/0/0/1797651277350/package_17430.1797651277350",
+      "channel": "应用汇",
+      "is_beta": false
     }
   ]
 }
