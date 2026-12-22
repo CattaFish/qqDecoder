@@ -1,4 +1,12 @@
 {
+  "537413130": {
+    "summary": "QQ(Pad) 9.5.0.44475",
+    "platform": "Android",
+    "version": "9.5.0.44475",
+    "arch": "Pad",
+    "date": "2026-12-21",
+    "channel": "荣耀"
+  },
   "537413127": {
     "summary": "QQ(Pad) 9.5.0.44475",
     "platform": "Android",
@@ -16,6 +24,14 @@
       "三星",
       "应用汇"
     ]
+  },
+  "537413091": {
+    "summary": "QQ 9.5.0.44475",
+    "platform": "Android",
+    "version": "9.5.0.44475",
+    "arch": "Phone",
+    "date": "2026-12-21",
+    "channel": "荣耀"
   },
   "537413088": {
     "summary": "QQ 9.5.0.44475",

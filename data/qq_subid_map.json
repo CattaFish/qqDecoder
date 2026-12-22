@@ -8026,5 +8026,27 @@
       "channel": "应用汇",
       "is_beta": false
     }
+  ],
+  "537413091": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-21",
+      "source_url": "https://apppkg-default-drcn.hihonorcdn.com/apk/upload_72dd1994777c4477b2be6cdecd435ec3.apk",
+      "channel": "荣耀",
+      "is_beta": false
+    }
+  ],
+  "537413130": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-21",
+      "source_url": "https://apppkg-default-drcn.hihonorcdn.com/apk/upload_72dd1994777c4477b2be6cdecd435ec3.apk",
+      "channel": "荣耀",
+      "is_beta": false
+    }
   ]
 }
