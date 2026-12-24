@@ -9,7 +9,7 @@ on:
         type: string
         default: ''
       version_short:
-        description: '指定版本号 (例如 9.3.75，留空则自动提取)'
+        description: '指定版本号 (例如 9.5.0.44475，留空则自动提取)'
         required: false
         type: string
         default: ''
@@ -33,6 +33,20 @@ on:
         required: false
         type: boolean
         default: true
+      include_prefixes:
+        description: 'Diff 包名前缀白名单 (逗号分隔，留空则仅排除三方库与合成类)'
+        required: false
+        type: string
+        default: ''
+      max_smali_diff:
+        description: '最多为多少个语义修改类生成 Smali Diff (防跨大版本超时)'
+        required: false
+        type: string
+        default: '20000'
+
+concurrency:
+  group: qq-decompile
+  cancel-in-progress: false
 
 jobs:
   decompile-and-diff:
@@ -53,16 +67,20 @@ jobs:
       # ==========================================
       - name: Check for QQ Update
         id: check_update
+        env:
+          INPUT_APK_URL: ${{ inputs.apk_url }}
+          INPUT_VER: ${{ inputs.version_short }}
+          INPUT_BETA: ${{ inputs.is_beta }}
         shell: python
         run: |
-          import urllib.request
-          import re
           import os
+          import re
+          import urllib.request
 
-          input_apk_url = "${{ inputs.apk_url }}".strip()
-          input_ver = "${{ inputs.version_short }}".strip()
-          input_beta = "${{ inputs.is_beta }}".strip().lower()
-          github_output = os.environ.get('GITHUB_OUTPUT')
+          input_apk_url = os.environ.get("INPUT_APK_URL", "").strip()
+          input_ver = os.environ.get("INPUT_VER", "").strip()
+          input_beta = os.environ.get("INPUT_BETA", "false").strip().lower()
+          github_output = os.environ.get("GITHUB_OUTPUT")
 
           # 容错拦截：若外部传入了 TG 备份链接，自动在频道页面中反查官方直链
           if input_apk_url and "t.me/" in input_apk_url:
@@ -70,12 +88,12 @@ jobs:
               try:
                   ch_req = urllib.request.Request(
                       "https://t.me/s/qq_updatelog",
-                      headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
+                      headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
                   )
-                  ch_html = urllib.request.urlopen(ch_req, timeout=20).read().decode('utf-8')
+                  ch_html = urllib.request.urlopen(ch_req, timeout=20).read().decode("utf-8")
                   blocks = ch_html.split('class="tgme_widget_message_wrap')
                   for b in reversed(blocks):
-                      if input_apk_url in b or input_apk_url.split('/')[-1] in b:
+                      if input_apk_url in b or input_apk_url.split("/")[-1] in b:
                           m_cands = re.findall(r'href="(https?://[a-zA-Z0-9_.-]*(?:qq\.com|myapp\.com)[^"]+\.apk[^"]*)"', b)
                           if m_cands:
                               input_apk_url = m_cands[0]
@@ -86,26 +104,26 @@ jobs:
 
           if input_apk_url:
               print(f"[任务确认] 目标 APK 下载链接: {input_apk_url}")
-              fname = input_apk_url.split('?')[0].split('/')[-1].replace('.apk', '')
-              v_short = input_ver or fname.split('_')[0]
-              with open(github_output, 'a', encoding='utf-8') as f:
+              fname = input_apk_url.split("?")[0].split("/")[-1].replace(".apk", "")
+              v_short = input_ver or fname.split("_")[0]
+              with open(github_output, "a", encoding="utf-8") as f:
                   f.write(f"apk_url={input_apk_url}\n")
                   f.write(f"version_short={v_short}\n")
                   f.write(f"version_full={fname}\n")
                   f.write(f"is_beta={input_beta}\n")
                   f.write("has_update=true\n")
                   f.write("has_more=false\n")
-              exit(0)
+              raise SystemExit(0)
 
           # 若无外部参数，自主扫描 TG 频道
           url = "https://t.me/s/qq_updatelog"
-          req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'})
-          
+          req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+
           try:
-              html = urllib.request.urlopen(req, timeout=30).read().decode('utf-8')
+              html = urllib.request.urlopen(req, timeout=30).read().decode("utf-8")
           except Exception as e:
               print(f"Error fetching TG channel: {e}")
-              exit(1)
+              raise SystemExit(1)
 
           old_url = ""
           if os.path.exists("latest_version.txt"):
@@ -113,7 +131,7 @@ jobs:
                   old_url = f.read().strip()
 
           messages = html.split('class="tgme_widget_message_wrap')
-          
+
           apk_entries = []
           for msg in messages:
               direct_url = None
@@ -122,18 +140,18 @@ jobs:
                   if "t.me/" not in h and any(k in h for k in ["qq.com", "myapp.com"]):
                       direct_url = h
                       break
-              
+
               if not direct_url:
                   urls = re.findall(r'https?://[a-zA-Z0-9_.-]*(?:qq\.com|myapp\.com)[^"\';\s<>]+\.apk[^"\';\s<>]*', msg)
                   if urls:
                       direct_url = urls[-1]
 
               if direct_url:
-                  apk_entries.append({'url': direct_url, 'msg': msg})
+                  apk_entries.append({"url": direct_url, "msg": msg})
 
           if not apk_entries:
               print("错误: 未能在 Telegram 频道找到任何有效的官方 APK 下载直链。")
-              exit(1)
+              raise SystemExit(1)
 
           pending_entries = []
           if not old_url:
@@ -141,44 +159,44 @@ jobs:
           else:
               found_old = False
               for item in apk_entries:
-                  if item['url'] == old_url:
+                  if item["url"] == old_url:
                       found_old = True
                       continue
                   if found_old:
                       pending_entries.append(item)
-              
+
               if not found_old and apk_entries:
                   pending_entries = [apk_entries[-1]]
 
-          event_name = os.environ.get('GITHUB_EVENT_NAME', '')
-          has_update = len(pending_entries) > 0 or (event_name == 'workflow_dispatch')
+          event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+          has_update = len(pending_entries) > 0 or (event_name == "workflow_dispatch")
 
-          if not pending_entries and event_name == 'workflow_dispatch':
+          if not pending_entries and event_name == "workflow_dispatch":
               pending_entries = [apk_entries[-1]]
 
           if not has_update or not pending_entries:
               print("未检测到新版本，跳过本次处理。")
-              with open(github_output, 'a', encoding='utf-8') as f:
+              with open(github_output, "a", encoding="utf-8") as f:
                   f.write("has_update=false\n")
                   f.write("has_more=false\n")
-              exit(0)
+              raise SystemExit(0)
 
           target_entry = pending_entries[0]
           has_more = len(pending_entries) > 1
 
-          target_url = target_entry['url']
-          target_msg = target_entry['msg']
+          target_url = target_entry["url"]
+          target_msg = target_entry["msg"]
 
-          is_beta = "true" if re.search(r'#beta', target_msg, re.IGNORECASE) else "false"
+          is_beta = "true" if re.search(r"#beta", target_msg, re.IGNORECASE) else "false"
 
-          ver_match = re.search(r'QQ(?:_NT)?\s+([0-9.]+)', target_msg, re.IGNORECASE)
+          ver_match = re.search(r"QQ(?:_NT)?\s+([0-9.]+)", target_msg, re.IGNORECASE)
           if not ver_match:
-              ver_match = re.search(r'\b([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)\b', target_msg)
+              ver_match = re.search(r"\b([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)\b", target_msg)
 
-          filename = target_url.split('?')[0].split('/')[-1].replace('.apk', '')
-          version_short = ver_match.group(1) if ver_match else filename.split('_')[0]
+          filename = target_url.split("?")[0].split("/")[-1].replace(".apk", "")
+          version_short = ver_match.group(1) if ver_match else filename.split("_")[0]
 
-          with open(github_output, 'a', encoding='utf-8') as f:
+          with open(github_output, "a", encoding="utf-8") as f:
               f.write(f"apk_url={target_url}\n")
               f.write(f"version_short={version_short}\n")
               f.write(f"version_full={filename}\n")
@@ -195,18 +213,18 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
           sudo rm -rf "$AGENT_TOOLSDIRECTORY" 2>/dev/null || true
           sudo rm -rf /mnt/docker 2>/dev/null || true
-          
+
           MNT_AVAIL=$(df -k /mnt 2>/dev/null | tail -n 1 | awk '{print $4}')
           ROOT_AVAIL=$(df -k / 2>/dev/null | tail -n 1 | awk '{print $4}')
           [ -z "$MNT_AVAIL" ] && MNT_AVAIL=0
           [ -z "$ROOT_AVAIL" ] && ROOT_AVAIL=0
-          
+
           if [ "$MNT_AVAIL" -gt "$ROOT_AVAIL" ]; then
-            echo "TARGET_DIR=/mnt" >> $GITHUB_ENV
-            echo "BEST_AVAIL_KB=${MNT_AVAIL}" >> $GITHUB_ENV
+            echo "TARGET_DIR=/mnt" >> "$GITHUB_ENV"
+            echo "BEST_AVAIL_KB=${MNT_AVAIL}" >> "$GITHUB_ENV"
           else
-            echo "TARGET_DIR=" >> $GITHUB_ENV
-            echo "BEST_AVAIL_KB=${ROOT_AVAIL}" >> $GITHUB_ENV
+            echo "TARGET_DIR=" >> "$GITHUB_ENV"
+            echo "BEST_AVAIL_KB=${ROOT_AVAIL}" >> "$GITHUB_ENV"
           fi
 
       # ==========================================
@@ -217,7 +235,7 @@ jobs:
         run: |
           SWAP_PATH="${{ env.TARGET_DIR }}/swapfile"
           [ -z "${{ env.TARGET_DIR }}" ] && SWAP_PATH="/swapfile"
-          
+
           AVAIL_GB=$(( ${{ env.BEST_AVAIL_KB }} / 1024 / 1024 ))
           # 保留 16GB 物理磁盘作为基本写盘安全垫，其余尽可能全部拉满 Swap，最高到 64GB
           CALC_SWAP=$(( AVAIL_GB - 16 ))
@@ -228,13 +246,13 @@ jobs:
           else
             ALLOC_SWAP=$CALC_SWAP
           fi
-          
+
           echo "根据当前分区容量 ($AVAIL_GB GB)，动态开辟 Swap 虚拟内存: ${ALLOC_SWAP}GB"
           sudo swapoff -a || true
-          sudo fallocate -l "${ALLOC_SWAP}G" $SWAP_PATH
-          sudo chmod 600 $SWAP_PATH
-          sudo mkswap $SWAP_PATH
-          sudo swapon $SWAP_PATH
+          sudo fallocate -l "${ALLOC_SWAP}G" "$SWAP_PATH"
+          sudo chmod 600 "$SWAP_PATH"
+          sudo mkswap "$SWAP_PATH"
+          sudo swapon "$SWAP_PATH"
           free -h
 
       # ==========================================
@@ -262,10 +280,12 @@ jobs:
       # ==========================================
       - name: Setup tdl Client & Telegram Session
         if: steps.check_update.outputs.has_update == 'true'
+        env:
+          TDL_SESSION_BASE64: ${{ secrets.TDL_SESSION_BASE64 }}
         run: |
           curl -sSL https://docs.iyear.me/tdl/install.sh | sudo bash
-          if [ -n "${{ secrets.TDL_SESSION_BASE64 }}" ]; then
-            echo "${{ secrets.TDL_SESSION_BASE64 }}" | base64 -d > tg_backup.zip
+          if [ -n "$TDL_SESSION_BASE64" ]; then
+            echo "$TDL_SESSION_BASE64" | base64 -d > tg_backup.zip
             tdl recover -f tg_backup.zip || true
             rm -f tg_backup.zip
           fi
@@ -275,23 +295,24 @@ jobs:
       # ==========================================
       - name: Download APK and Extract DEX
         if: steps.check_update.outputs.has_update == 'true'
+        env:
+          TARGET_URL: ${{ steps.check_update.outputs.apk_url }}
         run: |
           if [ "${{ env.TARGET_DIR }}" = "/mnt" ]; then
             REAL_WORKSPACE="/mnt/workspace"
-            sudo mkdir -p $REAL_WORKSPACE
-            sudo chown -R runner:runner $REAL_WORKSPACE
+            sudo mkdir -p "$REAL_WORKSPACE"
+            sudo chown -R runner:runner "$REAL_WORKSPACE"
           else
             REAL_WORKSPACE="$GITHUB_WORKSPACE/workspace_real"
-            mkdir -p $REAL_WORKSPACE
+            mkdir -p "$REAL_WORKSPACE"
           fi
-          
+
           rm -rf workspace || true
-          ln -sf $REAL_WORKSPACE workspace
+          ln -sf "$REAL_WORKSPACE" workspace
           cd workspace
-          
-          TARGET_URL="${{ steps.check_update.outputs.apk_url }}"
+
           echo "正在下载 APK: ${TARGET_URL}"
-          
+
           if [[ "$TARGET_URL" =~ t\.me/ ]]; then
             echo "[下载协议] 识别为 Telegram 备份直链，使用 tdl 下载..."
             tdl dl -u "$TARGET_URL" -d .
@@ -301,18 +322,18 @@ jobs:
             fi
           else
             echo "[下载协议] 识别为标准 HTTP 直连，使用 curl 下载..."
-            curl -L "$TARGET_URL" -o target.apk
+            curl -fL --retry 3 --connect-timeout 20 "$TARGET_URL" -o target.apk
           fi
-          
+
           if [ ! -s target.apk ]; then
             echo "::error::未能成功下载 APK 安装包！"
             exit 1
           fi
-          
+
           mkdir -p new_dex
           unzip -q target.apk "classes*.dex" -d new_dex/
           echo "已提取新版 DEX 数量: $(ls -1 new_dex/*.dex | wc -l)"
-          
+
           zip -q -j dex_archive.zip new_dex/*.dex
 
       # ==========================================
@@ -322,61 +343,85 @@ jobs:
         if: steps.check_update.outputs.has_update == 'true'
         shell: python
         run: |
-          import os, zipfile, struct
+          import os
+          import struct
+          import zipfile
 
           os.chdir("workspace")
           apk_path = "target.apk"
 
           def get_axml_strings(data):
-              if len(data) < 36: return []
-              chunk_type, chunk_size, string_count, style_count, flags, strings_start, styles_start = struct.unpack_from('<IIIIIII', data, 8)
-              if chunk_type != 0x001C0001: return []
+              if len(data) < 36:
+                  return []
+              chunk_type, _, string_count, _, flags, strings_start, _ = struct.unpack_from("<IIIIIII", data, 8)
+              if chunk_type != 0x001C0001:
+                  return []
               is_utf8 = bool(flags & 0x100)
-              offsets = [struct.unpack_from('<I', data, 36 + i * 4)[0] for i in range(string_count)]
+              offsets = [struct.unpack_from("<I", data, 36 + i * 4)[0] for i in range(string_count)]
               base = 8 + strings_start
               strings = []
               for off in offsets:
                   pos = base + off
+                  if pos >= len(data):
+                      strings.append("")
+                      continue
                   if is_utf8:
-                      while pos < len(data) and (data[pos] & 0x80): pos += 1
+                      while pos < len(data) and (data[pos] & 0x80):
+                          pos += 1
                       pos += 1
-                      while pos < len(data) and (data[pos] & 0x80): pos += 1
+                      while pos < len(data) and (data[pos] & 0x80):
+                          pos += 1
                       pos += 1
-                      end = data.find(b'\x00', pos)
-                      strings.append(data[pos:end].decode('utf-8', errors='ignore') if end != -1 else "")
+                      end = data.find(b"\x00", pos)
+                      strings.append(data[pos:end].decode("utf-8", errors="ignore") if end != -1 else "")
                   else:
-                      length = struct.unpack_from('<H', data, pos)[0]
+                      if pos + 2 > len(data):
+                          strings.append("")
+                          continue
+                      length = struct.unpack_from("<H", data, pos)[0]
                       pos += 2
-                      if length & 0x8000: pos += 2
+                      if length & 0x8000:
+                          pos += 2
                       s_bytes = data[pos : pos + length * 2]
-                      strings.append(s_bytes.decode('utf-16le', errors='ignore'))
+                      strings.append(s_bytes.decode("utf-16le", errors="ignore"))
               return strings
 
           def parse_metadata_params(data):
               strings = get_axml_strings(data)
               params = {}
               try:
-                  pos = 8 + struct.unpack_from('<I', data, 12)[0]
-                  while pos < len(data):
-                      if pos + 8 > len(data): break
-                      c_type, c_header_size, c_size = struct.unpack_from('<HHI', data, pos)
-                      if c_type == 0x0102:
-                          _, name_idx, attr_start, attr_size, attr_count = struct.unpack_from('<IIHHH', data, pos + 16)
+                  pos = 8 + struct.unpack_from("<I", data, 12)[0]
+                  while pos + 8 <= len(data):
+                      c_type, _, c_size = struct.unpack_from("<HHI", data, pos)
+                      if c_size <= 0:
+                          break
+                      if c_type == 0x0102 and pos + 30 <= len(data):
+                          # ResXMLTree_attrExt 位于 ResXMLTree_node(16字节) 之后
+                          _, name_idx, attr_start, attr_size, attr_count = struct.unpack_from("<IIHHH", data, pos + 16)
                           elem_name = strings[name_idx] if name_idx < len(strings) else ""
-                          if elem_name == "meta-data":
-                              attr_base = pos + attr_start
+                          if elem_name == "meta-data" and attr_size >= 20:
+                              attr_base = pos + 16 + attr_start
                               k, v = None, None
                               for i in range(attr_count):
                                   a_pos = attr_base + i * attr_size
-                                  _, a_name, a_val_str, _, a_data = struct.unpack_from('<IIIHI', data, a_pos)
+                                  if a_pos + 20 > len(data):
+                                      break
+                                  # ResXMLTree_attribute (20字节): ns, name, rawValue, size(H), res0(B), dataType(B), data(I)
+                                  _, a_name, a_val_str, _, _, a_data_type, a_data = struct.unpack_from("<IIIHBBI", data, a_pos)
                                   name_str = strings[a_name] if a_name < len(strings) else ""
-                                  val_str = strings[a_val_str] if a_val_str < len(strings) and a_val_str != 0xFFFFFFFF else str(a_data)
-                                  if name_str == "name": k = val_str
-                                  elif name_str == "value": v = val_str
+                                  if a_val_str != 0xFFFFFFFF and a_val_str < len(strings):
+                                      val_str = strings[a_val_str]
+                                  elif a_data_type == 0x03 and a_data < len(strings):
+                                      val_str = strings[a_data]
+                                  else:
+                                      val_str = str(a_data)
+                                  if name_str == "name":
+                                      k = val_str
+                                  elif name_str == "value":
+                                      v = val_str
                               if k in ("AppSetting_params", "AppSetting_params_pad") and v:
                                   params[k] = v
                       pos += c_size
-                      if c_size <= 0: break
               except Exception:
                   pass
 
@@ -391,7 +436,7 @@ jobs:
                                   params["AppSetting_params_pad"] = s
               return params
 
-          with zipfile.ZipFile(apk_path, 'r') as zf:
+          with zipfile.ZipFile(apk_path, "r") as zf:
               manifest_data = zf.read("AndroidManifest.xml")
 
           meta = parse_metadata_params(manifest_data)
@@ -399,7 +444,8 @@ jobs:
           pad_raw = meta.get("AppSetting_params_pad", "")
 
           def parse_item(raw_str):
-              if not raw_str: return {}
+              if not raw_str:
+                  return {}
               p = raw_str.split("#")
               subid = int(p[0]) if len(p) > 0 and p[0].isdigit() else 0
               return {
@@ -429,34 +475,31 @@ jobs:
           print(f"  平板端: {pad_info.get('subid')} ({pad_info.get('subid_hex')})")
 
       # ==========================================
-      # 8. 检测基准版本并准备历史 DEX
+      # 8. 检测基准版本并准备历史 DEX 与可选指纹
       # ==========================================
       - name: Prepare Previous DEX
         id: prepare_prev
         if: steps.check_update.outputs.has_update == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT_TAG: v${{ steps.check_update.outputs.version_short }}
+          IS_BETA: ${{ steps.check_update.outputs.is_beta }}
         run: |
           cd workspace
-          CURRENT_TAG="v${{ steps.check_update.outputs.version_short }}"
-          IS_BETA="${{ steps.check_update.outputs.is_beta }}"
 
           if [ "$IS_BETA" = "true" ]; then
             echo "当前版本为 Beta 测试版，优先寻找最新正式版作为基准..."
-            PREV_TAG=$(gh release list --limit 20 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == false) | .tagName' | grep -v "^${CURRENT_TAG}$" | head -n 1 || true)
-            if [ -z "$PREV_TAG" ]; then
-              PREV_TAG=$(gh release list --limit 10 --json tagName -q '.[].tagName' | grep -v "^${CURRENT_TAG}$" | head -n 1 || true)
-            fi
           else
             echo "当前版本为正式版，寻找上一正式版作为基准..."
-            PREV_TAG=$(gh release list --limit 20 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == false) | .tagName' | grep -v "^${CURRENT_TAG}$" | head -n 1 || true)
-            if [ -z "$PREV_TAG" ]; then
-              PREV_TAG=$(gh release list --limit 10 --json tagName -q '.[].tagName' | grep -v "^${CURRENT_TAG}$" | head -n 1 || true)
-            fi
+          fi
+
+          PREV_TAG=$(gh release list --limit 20 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == false) | .tagName' | grep -vxF "${CURRENT_TAG}" | head -n 1 || true)
+          if [ -z "$PREV_TAG" ]; then
+            PREV_TAG=$(gh release list --limit 10 --json tagName -q '.[].tagName' | grep -vxF "${CURRENT_TAG}" | head -n 1 || true)
           fi
 
           echo "当前版本: ${CURRENT_TAG} | 比对基准版本: ${PREV_TAG}"
-          echo "prev_tag=${PREV_TAG}" >> $GITHUB_OUTPUT
+          echo "prev_tag=${PREV_TAG}" >> "$GITHUB_OUTPUT"
 
           HAS_PREV_DEX="false"
           if [ -n "$PREV_TAG" ]; then
@@ -465,49 +508,79 @@ jobs:
               unzip -q prev_download/dex_archive.zip -d old_dex/
               HAS_PREV_DEX="true"
               echo "成功载入旧版 DEX 数量: $(ls -1 old_dex/*.dex 2>/dev/null | wc -l)"
+              if gh release download "$PREV_TAG" -p "dex_fingerprint.tfr" -D prev_download 2>/dev/null; then
+                mv prev_download/dex_fingerprint.tfr old.tfr
+                echo "检测到基准版本预编译指纹 dex_fingerprint.tfr，后续将直接复用！"
+              fi
             else
               echo "基准版本没有历史 dex_archive.zip 产物，本次将跳过 Diff。"
             fi
           fi
 
-          echo "has_prev_dex=${HAS_PREV_DEX}" >> $GITHUB_OUTPUT
+          echo "has_prev_dex=${HAS_PREV_DEX}" >> "$GITHUB_OUTPUT"
           if [ "$HAS_PREV_DEX" = "false" ]; then
             echo "- 代码对比: 未检测到基准版本的 DEX 文件，跳过本次比对。" > diff_notes.md
           fi
 
       # ==========================================
-      # 9. 安装 Twinflame (指向 CattaFish fork) 与 Baksmali
+      # 9. 解析与缓存 Twinflame Native Wheel，安装 Twinflame 与 Baksmali
       # ==========================================
+      - name: Resolve Twinflame Commit
+        id: tf_meta
+        if: steps.check_update.outputs.has_update == 'true' && steps.prepare_prev.outputs.has_prev_dex == 'true'
+        run: |
+          TF_SHA=$(git ls-remote https://github.com/CattaFish/twinflame.git HEAD | awk '{print $1}' | head -n 1 || true)
+          [ -z "$TF_SHA" ] && TF_SHA="fallback"
+          echo "Twinflame commit: $TF_SHA"
+          echo "tf_sha=$TF_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Twinflame Native Wheel
+        if: steps.check_update.outputs.has_update == 'true' && steps.prepare_prev.outputs.has_prev_dex == 'true'
+        uses: actions/cache@v4
+        with:
+          path: bin/tf_native_wheels
+          key: twinflame-native-py311-${{ runner.os }}-${{ steps.tf_meta.outputs.tf_sha }}
+
       - name: Install Twinflame & Baksmali
         if: steps.check_update.outputs.has_update == 'true' && steps.prepare_prev.outputs.has_prev_dex == 'true'
         run: |
+          mkdir -p bin/tf_native_wheels
           git clone --depth 1 https://github.com/CattaFish/twinflame.git _tf_src
-          pip install maturin
-          cd _tf_src/native
-          maturin build --release --out dist
-          pip install dist/*.whl
-          cd ..
-          pip install .
-          cd ..
+
+          if compgen -G "bin/tf_native_wheels/*.whl" > /dev/null; then
+            echo "命中缓存，直接安装 Twinflame native wheel..."
+            pip install bin/tf_native_wheels/*.whl
+          else
+            echo "未命中缓存，使用 maturin 编译 Twinflame native wheel..."
+            pip install maturin
+            (cd _tf_src/native && maturin build --release --out "$GITHUB_WORKSPACE/bin/tf_native_wheels")
+            pip install bin/tf_native_wheels/*.whl
+          fi
+
+          pip install ./_tf_src
           rm -rf _tf_src
 
-          mkdir -p bin
-          curl -L -s https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o bin/baksmali.jar || \
-          curl -L -s https://bitbucket.org/JesusFreke/smali/downloads/baksmali-2.5.2.jar -o bin/baksmali.jar
+          curl -fL -s https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar -o bin/baksmali.jar || \
+          curl -fL -s https://bitbucket.org/JesusFreke/smali/downloads/baksmali-2.5.2.jar -o bin/baksmali.jar
+          ls -lh bin/baksmali.jar
 
       # ==========================================
-      # 10. 执行 Twinflame 与 Baksmali 反编译
+      # 10. 执行 Twinflame 语义比对（不在此步全量 Baksmali）
       # ==========================================
-      - name: Run Twinflame Analysis & Baksmali
+      - name: Run Twinflame Semantic Diff
         if: steps.check_update.outputs.has_update == 'true' && steps.prepare_prev.outputs.has_prev_dex == 'true'
         run: |
           cd workspace
-          echo "阶段一: 压制二进制指纹..."
-          twinflame prepare old_dex/ -o old.tfr
-          twinflame prepare new_dex/ -o new.tfr
+          echo "阶段一: 准备二进制指纹..."
+          if [ -s "old.tfr" ]; then
+            echo "复用基准版本预编译的 old.tfr！"
+          else
+            twinflame prepare old_dex/ -o old.tfr
+          fi
+          twinflame prepare new_dex/ -o dex_fingerprint.tfr
 
-          echo "阶段二: 结构语义混淆全量比对 (优化版 Twinflame)..."
-          twinflame old.tfr new.tfr \
+          echo "阶段二: 结构语义混淆比对..."
+          twinflame old.tfr dex_fingerprint.tfr \
             --find-obfuscated \
             --skip-external \
             --skip-synthetic \
@@ -515,200 +588,351 @@ jobs:
             --deobfuscation-map diff_mapping.txt \
             -o report.json
 
-          echo "阶段三: 反编译 Smali..."
-          mkdir -p old_smali new_smali
-          BAKSMALI_BIN="$GITHUB_WORKSPACE/bin/baksmali.jar"
-          JAVA_CMD="java -Xms256m -Xmx1536m -XX:+UseParallelGC -jar $BAKSMALI_BIN"
-          THREADS=$(nproc || echo 4)
-
-          for f in old_dex/*.dex; do
-            [ -f "$f" ] && $JAVA_CMD d -j "$THREADS" "$f" -o old_smali || true
-          done
-          for f in new_dex/*.dex; do
-            [ -f "$f" ] && $JAVA_CMD d -j "$THREADS" "$f" -o new_smali || true
-          done
-
       # ==========================================
-      # 11. 原生 Python 处理 Smali 差异
+      # 11. 基于 report.json 按需 Baksmali 并生成精简 Diff
       # ==========================================
-      - name: Process Smali Diff Results
+      - name: Selective Baksmali & Generate Lean Diff
         if: steps.check_update.outputs.has_update == 'true' && steps.prepare_prev.outputs.has_prev_dex == 'true'
+        env:
+          BAKSMALI_BIN: ${{ github.workspace }}/bin/baksmali.jar
+          INCLUDE_PREFIXES: ${{ inputs.include_prefixes }}
+          MAX_SMALI_DIFF: ${{ inputs.max_smali_diff }}
         shell: python
         run: |
-          import os, json, difflib, shutil
+          import collections
+          import difflib
+          import hashlib
+          import json
+          import os
+          import struct
+          import subprocess
+          import sys
+          from pathlib import Path
 
           os.chdir("workspace")
-          DIR_MODIFIED = 'diff_output/1_MODIFIED'
-          DIR_REMOVED  = 'diff_output/2_REMOVED'
-          DIR_ADDED    = 'diff_output/3_ADDED'
-          os.makedirs(f'{DIR_MODIFIED}/classes', exist_ok=True)
-          os.makedirs(f'{DIR_REMOVED}/classes', exist_ok=True)
-          os.makedirs(f'{DIR_ADDED}/classes', exist_ok=True)
-          os.makedirs('changed_smali/old', exist_ok=True)
-          os.makedirs('changed_smali/new', exist_ok=True)
+          report_path = Path("report.json")
+          if not report_path.exists():
+              print("::error::未生成 report.json！")
+              sys.exit(1)
+
+          with report_path.open("r", encoding="utf-8") as f:
+              report = json.load(f)
+
+          print("=== Twinflame report.json 诊断摘要 ===")
+          print("schema_version:", report.get("schema_version"))
+          print("summary:", report.get("summary"))
+          changes = report.get("changes", [])
+          kind_counter = collections.Counter(str(x.get("kind", "")).lower() for x in changes)
+          print("changes 总条目:", len(changes), "| 按 kind 分布:", dict(kind_counter))
+          seen_sample_kinds = set()
+          for entry in changes:
+              k = str(entry.get("kind", "")).lower()
+              if k not in seen_sample_kinds:
+                  seen_sample_kinds.add(k)
+                  print(f"样例[{k}]:", json.dumps(entry, ensure_ascii=False)[:400])
+              if len(seen_sample_kinds) >= 5:
+                  break
+
+          def norm_desc(val):
+              if isinstance(val, str):
+                  s = val.strip()
+                  if not s:
+                      return ""
+                  if s.startswith("L") and s.endswith(";"):
+                      return s
+                  return f"L{s.replace('.', '/')};"
+              if isinstance(val, dict):
+                  for key in ("descriptor", "name", "class_name", "cls"):
+                      if val.get(key):
+                          return norm_desc(val[key])
+              return ""
 
           IGNORED_PREFIXES = (
-              'android/', 'androidx/', 'kotlin/', 'kotlinx/',
-              'okhttp3/', 'okio/', 'com/squareup/okhttp/',
-              'com/google/android/', 'org/apache/', 'org/jetbrains/',
+              "android/", "androidx/", "kotlin/", "kotlinx/",
+              "okhttp3/", "okio/", "com/squareup/", "com/google/android/",
+              "com/google/gson/", "com/google/common/", "com/google/protobuf/",
+              "org/apache/", "org/jetbrains/", "org/intellij/",
+              "org/json/", "org/slf4j/", "javax/", "java/", "dalvik/",
+          )
+          NOISE_TOKENS = (
+              "$$ExternalSyntheticLambda",
+              "$$ExternalSyntheticBackport",
+              "/BuildConfig;",
+              "/R$",
+              "/R;",
+          )
+          include_prefixes = tuple(
+              p.strip().lstrip("L").replace(".", "/")
+              for p in os.environ.get("INCLUDE_PREFIXES", "").split(",")
+              if p.strip()
+          )
+          try:
+              max_smali_diff = int(os.environ.get("MAX_SMALI_DIFF", "20000") or "20000")
+          except ValueError:
+              max_smali_diff = 20000
+
+          def is_ignored_desc(desc):
+              inner = desc[1:] if desc.startswith("L") else desc
+              if include_prefixes and not inner.startswith(include_prefixes):
+                  return True
+              if inner.startswith(IGNORED_PREFIXES):
+                  return True
+              if any(tok in desc for tok in NOISE_TOKENS):
+                  return True
+              return False
+
+          mod_pairs = []          # (lhs_desc, rhs_desc, meta_dict)
+          renamed_unchanged = []  # (lhs_desc, rhs_desc, kind)
+          removed_list = []
+          added_list = []
+          skipped_low_conf = 0
+          skipped_noise = 0
+          unparsed = 0
+
+          for item in changes:
+              kind = str(item.get("kind", "")).lower()
+              lhs = norm_desc(item.get("lhs"))
+              rhs = norm_desc(item.get("rhs"))
+              conf = str(item.get("confidence", "")).lower()
+
+              if not lhs and not rhs:
+                  unparsed += 1
+                  continue
+
+              target_desc = rhs or lhs
+              if is_ignored_desc(target_desc) and (not lhs or is_ignored_desc(lhs)):
+                  skipped_noise += 1
+                  continue
+
+              if kind == "modified":
+                  if conf == "low":
+                      skipped_low_conf += 1
+                      continue
+                  if lhs and rhs:
+                      mod_pairs.append((lhs, rhs, item))
+              elif kind == "removed":
+                  if lhs:
+                      removed_list.append(lhs)
+              elif kind == "added":
+                  if rhs:
+                      added_list.append(rhs)
+              else:
+                  # unchanged / cosmetic：仅改名未改逻辑，记录映射而不污染 Added/Removed
+                  if lhs and rhs and lhs != rhs:
+                      renamed_unchanged.append((lhs, rhs, kind))
+
+          print(
+              f"过滤后 -> 语义修改: {len(mod_pairs)} | 删除: {len(removed_list)} | 新增: {len(added_list)} "
+              f"| 仅改名未改逻辑: {len(renamed_unchanged)} | 跳过低置信度: {skipped_low_conf} "
+              f"| 跳过三方/合成类: {skipped_noise} | 无法解析: {unparsed}"
           )
 
-          def is_ignored(rel_path):
-              return rel_path.startswith(IGNORED_PREFIXES)
+          out_root = Path("diff_output")
+          mod_dir = out_root / "modified"
+          mod_dir.mkdir(parents=True, exist_ok=True)
 
-          print("正在扫描磁盘真实 smali 文件...")
-          old_files = {}
-          for root, _, files in os.walk('old_smali'):
-              for file in files:
-                  if file.endswith('.smali'):
-                      full = os.path.join(root, file)
-                      rel = os.path.relpath(full, 'old_smali').replace('\\', '/')
-                      if not is_ignored(rel):
-                          old_files[rel] = full
+          (out_root / "removed_classes.txt").write_text(
+              "\n".join(sorted(removed_list)) + ("\n" if removed_list else ""), encoding="utf-8"
+          )
+          (out_root / "added_classes.txt").write_text(
+              "\n".join(sorted(added_list)) + ("\n" if added_list else ""), encoding="utf-8"
+          )
+          (out_root / "renamed_unchanged.tsv").write_text(
+              "\n".join(f"{l}\t{r}\t{k}" for l, r, k in renamed_unchanged)
+              + ("\n" if renamed_unchanged else ""),
+              encoding="utf-8",
+          )
+          renamed_mod = [(l, r) for l, r, _ in mod_pairs if l != r]
+          (out_root / "renamed_modified.tsv").write_text(
+              "\n".join(f"{l}\t{r}" for l, r in renamed_mod) + ("\n" if renamed_mod else ""),
+              encoding="utf-8",
+          )
+          (out_root / "modified_all_index.tsv").write_text(
+              "\n".join(
+                  f"{l}\t{r}\t{m.get('similarity', '')}\t{m.get('confidence', '')}"
+                  for l, r, m in mod_pairs
+              )
+              + ("\n" if mod_pairs else ""),
+              encoding="utf-8",
+          )
 
-          new_files = {}
-          for root, _, files in os.walk('new_smali'):
-              for file in files:
-                  if file.endswith('.smali'):
-                      full = os.path.join(root, file)
-                      rel = os.path.relpath(full, 'new_smali').replace('\\', '/')
-                      if not is_ignored(rel):
-                          new_files[rel] = full
+          # 纯 Python 秒建 {descriptor: dex_path} 索引（first-wins，与 ART/Twinflame 一致）
+          def read_uleb128(data, pos):
+              val = 0
+              shift = 0
+              limit = len(data)
+              while pos < limit:
+                  b = data[pos]
+                  pos += 1
+                  val |= (b & 0x7F) << shift
+                  if not (b & 0x80):
+                      return val, pos
+                  shift += 7
+              return val, pos
 
-          common_files = set(old_files.keys()) & set(new_files.keys())
-          print(f"双方待对比同名类: {len(common_files)} 个")
-
-          mod_count = 0
-          rem_count = 0
-          add_count = 0
-
-          with open(f"{DIR_MODIFIED}/all_modified.diff", 'w', encoding='utf-8') as f_all_mod, \
-               open(f"{DIR_REMOVED}/all_removed.diff", 'w', encoding='utf-8') as f_all_rem, \
-               open(f"{DIR_ADDED}/all_added.diff", 'w', encoding='utf-8') as f_all_add:
-
-              for rel in common_files:
-                  old_p = old_files[rel]
-                  new_p = new_files[rel]
-
-                  s_old = os.path.getsize(old_p)
-                  s_new = os.path.getsize(new_p)
-                  if s_old == s_new:
-                      with open(old_p, 'rb') as f1, open(new_p, 'rb') as f2:
-                          if f1.read() == f2.read():
-                              continue
-
-                  with open(old_p, 'r', encoding='utf-8', errors='ignore') as f1, \
-                       open(new_p, 'r', encoding='utf-8', errors='ignore') as f2:
-                      old_lines = f1.readlines()
-                      new_lines = f2.readlines()
-
-                  diff = list(difflib.unified_diff(
-                      old_lines, new_lines,
-                      fromfile=f"old/{rel}", tofile=f"new/{rel}", n=3
-                  ))
-                  if diff:
-                      diff_text = "".join(diff)
-                      safe_name = rel.replace('/', '.').replace('.smali', '')
-                      with open(f"{DIR_MODIFIED}/classes/{safe_name}.diff", 'w', encoding='utf-8') as out:
-                          out.write(diff_text)
-                      f_all_mod.write(diff_text + "\n")
-                      mod_count += 1
-
-                      dest_old = os.path.join('changed_smali/old', rel)
-                      dest_new = os.path.join('changed_smali/new', rel)
-                      os.makedirs(os.path.dirname(dest_old), exist_ok=True)
-                      os.makedirs(os.path.dirname(dest_new), exist_ok=True)
-                      shutil.copyfile(old_p, dest_old)
-                      shutil.copyfile(new_p, dest_new)
-
-              only_old = set(old_files.keys()) - common_files
-              only_new = set(new_files.keys()) - common_files
-
-              rename_map = {}
-              if os.path.exists('report.json'):
-                  try:
-                      with open('report.json', 'r', encoding='utf-8') as f:
-                          report = json.load(f)
-                      for item in report.get('changes', []):
-                          if item.get('kind') == 'modified' and item.get('lhs') and item.get('rhs'):
-                              l_rel = item['lhs'].strip()[1:-1] + '.smali'
-                              r_rel = item['rhs'].strip()[1:-1] + '.smali'
-                              if l_rel in only_old and r_rel in only_new:
-                                  rename_map[l_rel] = r_rel
-                  except Exception:
-                      pass
-
-              for l_rel, r_rel in list(rename_map.items()):
-                  if l_rel not in only_old or r_rel not in only_new:
+          def build_dex_index(dex_dir):
+              idx = {}
+              for dex_file in sorted(Path(dex_dir).glob("*.dex")):
+                  data = dex_file.read_bytes()
+                  if len(data) < 112 or data[:4] != b"dex\n":
                       continue
-                  old_p = old_files[l_rel]
-                  new_p = new_files[r_rel]
-                  with open(old_p, 'r', encoding='utf-8', errors='ignore') as f1, \
-                       open(new_p, 'r', encoding='utf-8', errors='ignore') as f2:
-                      diff = list(difflib.unified_diff(
-                          f1.readlines(), f2.readlines(),
-                          fromfile=f"old/{l_rel} (renamed)", tofile=f"new/{r_rel}", n=3
-                      ))
-                  if diff:
-                      diff_text = "".join(diff)
-                      safe_name = f"RENAMED_{r_rel.replace('/', '.').replace('.smali', '')}"
-                      with open(f"{DIR_MODIFIED}/classes/{safe_name}.diff", 'w', encoding='utf-8') as out:
-                          out.write(diff_text)
-                      f_all_mod.write(diff_text + "\n")
-                      mod_count += 1
-                  only_old.discard(l_rel)
-                  only_new.discard(r_rel)
+                  str_size, str_off = struct.unpack_from("<II", data, 56)
+                  type_size, type_off = struct.unpack_from("<II", data, 64)
+                  cls_size, cls_off = struct.unpack_from("<II", data, 96)
+                  data_len = len(data)
+                  for i in range(cls_size):
+                      c_pos = cls_off + i * 32
+                      if c_pos + 4 > data_len:
+                          break
+                      type_idx = struct.unpack_from("<I", data, c_pos)[0]
+                      if type_idx >= type_size or type_off + type_idx * 4 + 4 > data_len:
+                          continue
+                      desc_idx = struct.unpack_from("<I", data, type_off + type_idx * 4)[0]
+                      if desc_idx >= str_size or str_off + desc_idx * 4 + 4 > data_len:
+                          continue
+                      s_off = struct.unpack_from("<I", data, str_off + desc_idx * 4)[0]
+                      if s_off >= data_len:
+                          continue
+                      _, p = read_uleb128(data, s_off)
+                      end = data.find(b"\x00", p)
+                      if end != -1:
+                          desc = data[p:end].decode("utf-8", errors="ignore")
+                          idx.setdefault(desc, str(dex_file))
+              return idx
 
-              for rel in only_old:
-                  old_p = old_files[rel]
-                  with open(old_p, 'r', encoding='utf-8', errors='ignore') as f:
-                      lines = f.readlines()
-                  diff_text = f"--- old/{rel}\n+++ /dev/null\n@@ -1,{len(lines)} +0,0 @@\n" + "".join(f"-{line}" for line in lines)
-                  safe_name = rel.replace('/', '.').replace('.smali', '')
-                  with open(f"{DIR_REMOVED}/classes/{safe_name}.diff", 'w', encoding='utf-8') as out:
-                      out.write(diff_text)
-                  f_all_rem.write(diff_text + "\n")
-                  rem_count += 1
+          baksmali_bin = os.environ["BAKSMALI_BIN"]
+          threads = str(os.cpu_count() or 4)
 
-              for rel in only_new:
-                  new_p = new_files[rel]
-                  with open(new_p, 'r', encoding='utf-8', errors='ignore') as f:
-                      lines = f.readlines()
-                  diff_text = f"--- /dev/null\n+++ new/{rel}\n@@ -0,0 +1,{len(lines)} @@\n" + "".join(f"+{line}" for line in lines)
-                  safe_name = rel.replace('/', '.').replace('.smali', '')
-                  with open(f"{DIR_ADDED}/classes/{safe_name}.diff", 'w', encoding='utf-8') as out:
-                      out.write(diff_text)
-                  f_all_add.write(diff_text + "\n")
-                  add_count += 1
+          def disassemble_selected(dex_dir, descs, out_dir):
+              Path(out_dir).mkdir(parents=True, exist_ok=True)
+              dex_idx = build_dex_index(dex_dir)
+              by_dex = collections.defaultdict(list)
+              for d in sorted(set(descs)):
+                  if d in dex_idx:
+                      by_dex[dex_idx[d]].append(d)
+              for dex_path, cls_list in by_dex.items():
+                  # 每批 300 个类，避开 Linux 单参数 128KB 上限
+                  for i in range(0, len(cls_list), 300):
+                      batch = ",".join(cls_list[i : i + 300])
+                      subprocess.run(
+                          [
+                              "java", "-Xms256m", "-Xmx1536m", "-XX:+UseParallelGC",
+                              "-jar", baksmali_bin, "d",
+                              "-j", threads,
+                              "--debug-info=false",
+                              "--accessor-comments=false",
+                              "--classes", batch,
+                              "-o", out_dir,
+                              dex_path,
+                          ],
+                          check=False,
+                      )
 
-          print(f"最终精炼结果: 真正修改类 {mod_count} 个，彻底删除 {rem_count} 个，纯新增 {add_count} 个")
+          target_mod_pairs = mod_pairs[:max_smali_diff]
+          if len(mod_pairs) > max_smali_diff:
+              print(
+                  f"::warning::语义修改类达 {len(mod_pairs)} 个，仅对前 {max_smali_diff} 个生成 Smali Diff；"
+                  "完整列表见 diff_output/modified_all_index.tsv"
+              )
+
+          old_need = [l for l, _, _ in target_mod_pairs]
+          new_need = [r for _, r, _ in target_mod_pairs]
+          print(f"按需 Baksmali -> 旧版 {len(set(old_need))} 类，新版 {len(set(new_need))} 类...")
+          if old_need:
+              disassemble_selected("old_dex", old_need, "old_smali")
+          if new_need:
+              disassemble_selected("new_dex", new_need, "new_smali")
+
+          def desc_to_smali_path(base, desc):
+              return Path(base) / (desc[1:-1] + ".smali")
+
+          diff_written = 0
+          for lhs, rhs, _ in target_mod_pairs:
+              old_p = desc_to_smali_path("old_smali", lhs)
+              new_p = desc_to_smali_path("new_smali", rhs)
+              if not old_p.exists() or not new_p.exists():
+                  continue
+              l_lines = old_p.read_text(encoding="utf-8", errors="ignore").splitlines(keepends=True)
+              r_lines = new_p.read_text(encoding="utf-8", errors="ignore").splitlines(keepends=True)
+              diff_lines = list(
+                  difflib.unified_diff(
+                      l_lines, r_lines,
+                      fromfile=f"old/{lhs[1:-1]}.smali",
+                      tofile=f"new/{rhs[1:-1]}.smali",
+                      n=3,
+                  )
+              )
+              if not diff_lines:
+                  continue
+              prefix = "RENAMED_" if lhs != rhs else ""
+              safe = prefix + rhs[1:-1].replace("/", ".")
+              if len(safe.encode("utf-8")) > 235:
+                  safe = safe[:180] + "_" + hashlib.sha1(rhs.encode("utf-8")).hexdigest()[:12]
+              (mod_dir / f"{safe}.diff").write_text("".join(diff_lines), encoding="utf-8")
+              diff_written += 1
+
+          stats = {
+              "semantic_modified_total": len(mod_pairs),
+              "smali_diff_written": diff_written,
+              "removed": len(removed_list),
+              "added": len(added_list),
+              "renamed_unchanged": len(renamed_unchanged),
+              "skipped_low_conf": skipped_low_conf,
+              "skipped_noise": skipped_noise,
+              "unparsed": unparsed,
+              "max_smali_diff": max_smali_diff,
+              "include_prefixes": list(include_prefixes),
+          }
+          (out_root / "stats.json").write_text(json.dumps(stats, indent=2, ensure_ascii=False), encoding="utf-8")
+          print("统计结果:", json.dumps(stats, ensure_ascii=False))
 
       # ==========================================
-      # 12. 打包 Diff 产物并输出报告
+      # 12. 打包精简 Diff 产物并输出报告
       # ==========================================
       - name: Package Diff Output
         if: steps.check_update.outputs.has_update == 'true' && steps.prepare_prev.outputs.has_prev_dex == 'true'
+        env:
+          PREV_TAG: ${{ steps.prepare_prev.outputs.prev_tag }}
+        shell: python
         run: |
-          cd workspace
-          zip -q -r diff_output.zip diff_output/ changed_smali/
-          
-          MOD_COUNT=$(find diff_output/1_MODIFIED/classes -name "*.diff" 2>/dev/null | wc -l)
-          REM_COUNT=$(find diff_output/2_REMOVED/classes -name "*.diff" 2>/dev/null | wc -l)
-          ADD_COUNT=$(find diff_output/3_ADDED/classes -name "*.diff" 2>/dev/null | wc -l)
-          
-          {
-            echo ""
-            echo "### Twinflame DEX 语义精准 Diff 变更汇总"
-            echo "- 对比基准版本: \`${{ steps.prepare_prev.outputs.prev_tag }}\`"
-            echo "- 核心修改业务类 (Modified): \`${MOD_COUNT}\` 个"
-            echo "- 彻底废弃/删除类 (Removed): \`${REM_COUNT}\` 个"
-            echo "- 纯新增业务类 (Added): \`${ADD_COUNT}\` 个"
-            echo "- 详细产物: 见附件 \`diff_output.zip\`、\`diff_mapping.txt\` 及 \`report.json\`。"
-            echo ""
-          } > diff_notes.md
-          
-          cat diff_notes.md >> $GITHUB_STEP_SUMMARY
-          rm -rf old_dex old_smali new_smali prev_download
+          import json
+          import os
+          import shutil
+          import subprocess
+          from pathlib import Path
+
+          os.chdir("workspace")
+          subprocess.run(["zip", "-9", "-q", "-r", "diff_output.zip", "diff_output/"], check=True)
+
+          stats = json.loads(Path("diff_output/stats.json").read_text(encoding="utf-8"))
+          zip_mb = Path("diff_output.zip").stat().st_size / (1024 * 1024)
+          prev_tag = os.environ.get("PREV_TAG", "")
+
+          lines = [
+              "",
+              "### Twinflame DEX 语义精准 Diff 变更汇总",
+              f"- 对比基准版本: `{prev_tag}`",
+              f"- 语义修改类 (Modified): `{stats['semantic_modified_total']}` 个（产出 Smali Diff: `{stats['smali_diff_written']}` 份）",
+              f"- 仅改名未改逻辑 (Renamed-Unchanged): `{stats['renamed_unchanged']}` 个",
+              f"- 移除类 (Removed): `{stats['removed']}` 个（清单见 `removed_classes.txt`）",
+              f"- 新增类 (Added): `{stats['added']}` 个（清单见 `added_classes.txt`）",
+              f"- 已过滤噪声: 三方/合成类 `{stats['skipped_noise']}` 个，低置信度 `{stats['skipped_low_conf']}` 个",
+              f"- Diff 产物大小: `{zip_mb:.2f} MB`",
+              "- 详细产物: 见附件 `diff_output.zip`、`diff_mapping.txt` 及 `report.json`。",
+              "",
+          ]
+          notes = "\n".join(lines)
+          Path("diff_notes.md").write_text(notes, encoding="utf-8")
+
+          summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_file:
+              with open(summary_file, "a", encoding="utf-8") as f:
+                  f.write(notes)
+
+          for d in ("old_dex", "old_smali", "new_smali", "prev_download"):
+              shutil.rmtree(d, ignore_errors=True)
+          if Path("old.tfr").exists():
+              Path("old.tfr").unlink()
 
       # ==========================================
       # 13. 安装 JADX 并执行全量反编译 (复用大 Swap 内存拉满)
@@ -717,24 +941,23 @@ jobs:
         if: steps.check_update.outputs.has_update == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DECOMPILE_ALL: ${{ inputs.decompile_all }}
         run: |
           mkdir -p bin
-          
+
           JADX_VER=$(gh release view -R skylot/jadx --json tagName -q .tagName 2>/dev/null | sed 's/^v//' || true)
           [ -z "$JADX_VER" ] && JADX_VER="1.5.1"
           echo "安装 JADX 版本: v${JADX_VER}..."
-          
-          curl -sL "https://github.com/skylot/jadx/releases/download/v${JADX_VER}/jadx-${JADX_VER}.zip" -o jadx.zip
+
+          curl -fL -s "https://github.com/skylot/jadx/releases/download/v${JADX_VER}/jadx-${JADX_VER}.zip" -o jadx.zip
           unzip -q -d bin/jadx jadx.zip
           chmod -R +x bin/jadx/bin
-          
+
           cd workspace
           mkdir -p java_final
-          
-          DECOMPILE_ALL="${{ inputs.decompile_all }}"
+
           [ -z "$DECOMPILE_ALL" ] && DECOMPILE_ALL="true"
-          
-          # ★ 核心改动：复用系统当前开辟的全部 Swap，动态计算总容量并把 JADX 堆内存拉满（最高 60GB）
+
           TOTAL_MEM_GB=$(free -g | awk '/^Mem:/{m=$2} /^Swap:/{s=$2} END{print m+s}')
           JADX_HEAP=$(( TOTAL_MEM_GB - 8 ))
           if [ "$JADX_HEAP" -gt 60 ]; then
@@ -742,15 +965,15 @@ jobs:
           elif [ "$JADX_HEAP" -lt 28 ]; then
             JADX_HEAP=28
           fi
-          
+
           echo "=========================================="
-          echo "🚀 正在执行【全量反编译】所有 DEX 字节码..."
+          echo "🚀 正在执行 Java 反编译..."
           echo "检测到虚拟总容量: ${TOTAL_MEM_GB}GB | 联动为 JADX 分配最大堆内存: ${JADX_HEAP}GB"
           echo "=========================================="
-          
+
           export JAVA_OPTS="-Xms4g -Xmx${JADX_HEAP}g -XX:+UseG1GC"
           THREADS=$(nproc || echo 4)
-          
+
           if [ "$DECOMPILE_ALL" = "true" ]; then
             set +e
             "$GITHUB_WORKSPACE/bin/jadx/bin/jadx" \
@@ -762,7 +985,6 @@ jobs:
             EXIT_CODE=$?
             set -e
             echo "JADX 反编译结束，退出码: $EXIT_CODE"
-
           else
             echo "正在执行局部反编译..."
             mkdir -p java_raw
@@ -774,7 +996,7 @@ jobs:
               --no-debug-info \
               new_dex/*.dex
             set -e
-            
+
             mkdir -p java_final/sources
             for pkg in com/tencent/mobileqq com/tencent/qqnt; do
               if [ -d "java_raw/sources/$pkg" ]; then
@@ -787,9 +1009,9 @@ jobs:
 
           if [ -d "java_final/sources" ] && [ "$(ls -A java_final/sources 2>/dev/null)" ]; then
             mv java_final decompiled_java
-            echo "正在打包全量 Java 源码为 java_output.zip ..."
+            echo "正在打包 Java 源码为 java_output.zip ..."
             zip -q -r java_output.zip decompiled_java
-            echo "✅ 全量 Java 源码打包完成！产物体积: $(du -sh java_output.zip | awk '{print $1}')"
+            echo "✅ Java 源码打包完成！产物体积: $(du -sh java_output.zip | awk '{print $1}')"
           else
             mkdir -p decompiled_java
             echo "未提取到 Java 代码。" > decompiled_java/readme.txt
@@ -797,7 +1019,7 @@ jobs:
             echo "::error::JADX 反编译未产出任何源码文件"
             exit 1
           fi
-          
+
           rm -rf new_dex target.apk
 
       # ==========================================
@@ -807,13 +1029,13 @@ jobs:
         if: steps.check_update.outputs.has_update == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_SHORT: ${{ steps.check_update.outputs.version_short }}
+          VERSION_FULL: ${{ steps.check_update.outputs.version_full }}
+          APK_URL: ${{ steps.check_update.outputs.apk_url }}
+          IS_BETA: ${{ steps.check_update.outputs.is_beta }}
         run: |
           cd workspace
-          VERSION_SHORT="${{ steps.check_update.outputs.version_short }}"
-          VERSION_FULL="${{ steps.check_update.outputs.version_full }}"
-          APK_URL="${{ steps.check_update.outputs.apk_url }}"
-          IS_BETA="${{ steps.check_update.outputs.is_beta }}"
-          
+
           RELEASE_TITLE="QQ Android v${VERSION_SHORT}"
           EXTRA_FLAGS=""
           BETA_NOTE=""
@@ -825,6 +1047,7 @@ jobs:
           fi
 
           ASSETS="java_output.zip dex_archive.zip"
+          [ -f "dex_fingerprint.tfr" ] && ASSETS="${ASSETS} dex_fingerprint.tfr"
           [ -f "diff_output.zip" ] && ASSETS="${ASSETS} diff_output.zip"
           [ -f "diff_mapping.txt" ] && ASSETS="${ASSETS} diff_mapping.txt"
           [ -f "report.json" ] && ASSETS="${ASSETS} report.json"
@@ -852,24 +1075,31 @@ jobs:
           } > release_notes.md
 
           echo "发布 Release: ${RELEASE_TITLE}"
-          gh release create "v${VERSION_SHORT}" ${ASSETS} \
-            --title "${RELEASE_TITLE}" \
-            ${EXTRA_FLAGS} \
-            --notes-file release_notes.md || \
-          gh release upload "v${VERSION_SHORT}" ${ASSETS} --clobber
+          if gh release view "v${VERSION_SHORT}" >/dev/null 2>&1; then
+            echo "Release v${VERSION_SHORT} 已存在，覆盖上传资产..."
+            gh release upload "v${VERSION_SHORT}" ${ASSETS} --clobber
+          else
+            gh release create "v${VERSION_SHORT}" ${ASSETS} \
+              --title "${RELEASE_TITLE}" \
+              ${EXTRA_FLAGS} \
+              --notes-file release_notes.md
+          fi
 
       # ==========================================
       # 15. 更新版本记录与多版本轮询
       # ==========================================
       - name: Commit and Push Version Update
         if: steps.check_update.outputs.has_update == 'true'
+        env:
+          APK_URL: ${{ steps.check_update.outputs.apk_url }}
+          VERSION_SHORT: ${{ steps.check_update.outputs.version_short }}
         run: |
-          echo "${{ steps.check_update.outputs.apk_url }}" > latest_version.txt
+          echo "${APK_URL}" > latest_version.txt
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add latest_version.txt
           if ! git diff --staged --quiet; then
-            git commit -m "Auto-update QQ APK record: ${{ steps.check_update.outputs.version_short }} [skip ci]"
+            git commit -m "Auto-update QQ APK record: ${VERSION_SHORT} [skip ci]"
             for i in {1..5}; do
               echo "[同步] 尝试拉取并推送最新版本记录 ($i/5)..."
               git fetch origin main
