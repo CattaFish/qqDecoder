@@ -8202,5 +8202,27 @@
       "channel": "官方",
       "is_beta": false
     }
+  ],
+  "537409648": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-25",
+      "source_url": "https://gdown.baidu.com/appcenter/pkg/upload/59e446ccf36845eb3a9a31f210fe77d3?prodid=2",
+      "channel": "百度",
+      "is_beta": false
+    }
+  ],
+  "537409687": [
+    {
+      "version": "9.3.95.44050",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-25",
+      "source_url": "https://gdown.baidu.com/appcenter/pkg/upload/59e446ccf36845eb3a9a31f210fe77d3?prodid=2",
+      "channel": "百度",
+      "is_beta": false
+    }
   ]
 }

@@ -1,2 +1,2 @@
-9.3.75.42350
-https://gdown.baidu.com/appcenter/pkg/upload/d12997a65b78f417c8c63c36970e1410?prodid=2
+9.3.95.44050
+https://gdown.baidu.com/appcenter/pkg/upload/59e446ccf36845eb3a9a31f210fe77d3?prodid=2

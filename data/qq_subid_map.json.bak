@@ -8180,5 +8180,27 @@
       "channel": "小米",
       "is_beta": false
     }
+  ],
+  "537413087": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-18",
+      "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/9.5.0.44475_2d0c2ae3da7f5e18.apk",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537413126": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-18",
+      "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/9.5.0.44475_2d0c2ae3da7f5e18.apk",
+      "channel": "官方",
+      "is_beta": false
+    }
   ]
 }
