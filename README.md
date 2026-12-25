@@ -1,111 +1,159 @@
 # qqDecoder
 
-基于 GitHub Actions 实现的腾讯 QQ 全平台自动化监控、多渠道逆向感知、客户端识别码（SubID）提取、自动化反编译、增量 Diff 追踪与发布工作流。
+主人好喵！欢迎来到 qqDecoder~ 这是一个挂在 GitHub Actions 上的腾讯 QQ 自动监控小工具，用来盯各渠道的新版本、抓客户端识别码（SubID）、顺手把官方 Android 包反编译出来做 DEX 差异对比并发布到 Releases 喵！
 
-项目支持全网多厂商应用市场无缝轮询、静默换包精准捕获、硬件自适应调优与字节码变动追踪，每次检测到官方或渠道更新时，会自动提取客户端元数据并生成增量数据库，针对官方正式包自动将完整的 Java 源码包及版本差异补丁发布至 GitHub Releases。
+- GitHub 仓库：[CattaFish/qqDecoder](https://github.com/CattaFish/qqDecoder)
+- 更新消息来源：[@qq_updatelog](https://t.me/s/qq_updatelog)
 
-## 核心特性
+---
 
-- 全渠道应用商店感知矩阵：全面覆盖 Telegram 官方频道及国内主流应用市场，深度逆向各厂商私有协议与签名算法，实现全自动化无缝轮询：
-  - 官方渠道：Telegram 更新频道（支持 Markdown 富文本链接与无前缀版本解析）
-  - 厂商应用市场：小米（APM 私有协议签名）、OPPO / 一加 / realme（动态双 Salt 鉴权与 302 调度穿透）、vivo（Package 结构化开放接口）、华为（HiSpace 客户端报文协议）、荣耀（独立云端 HmacSHA256 签名体系）、三星（Galaxy Store 国区 ODC XML 协议）
-  - 第三方应用分发：腾讯应用宝（微下载与直连 CDN 调度）、豌豆荚（PP助手）、应用汇（客户端原生移动 API）
-- 版本与直链双重联合感知机制：针对应用市场“同版本静默换包”（即版本号未变但内部打包修复）的痛点，采用“版本语义比较 + 下载直链变动”双重校验机制。仅在线上版本严格递增或下载直链变更时触发任务，天然免疫应用市场灰度撤包回滚干扰，杜绝漏包与重复下载。
-- SubID 深度提取与不可变历史账本：安装包下载后自动调用 AAPT 导出 `AndroidManifest.xml` 二进制属性，精准抽取手机端（`AppSetting_params`）与平板端（`AppSetting_params_pad`）的 9 位识别码（SubID），严格遵循“只增不减（Append-Only）”原则追加写入主数据库 `data/qq_subid_map.json`，完整记录历史换包演进轨迹。
-- 运行时轻量字典自动编译：每次数据库发生增量变动时，底层编译引擎自动将多渠道实体编译为面向运行期的结构化字典 `data/subid.json`，自动完成多渠道同名 SubID 的交叉聚合，供下游补丁引擎毫秒级调阅。
-- 多版本队列与自动接力：支持应对单日多版本发布的场景。工作流按时间正序构建待处理队列，遵循先进先出（FIFO）原则单次处理最早的未完成版本，发布成功后自动触发下一次运行，直至清空积压队列。
-- 动态自适应算力调度：运行期自动探测虚拟机各分区（根分区 `/` 与临时分区 `/mnt`）的可用容量，在保留 18GB 物理磁盘作为绝对安全垫的前提下，动态开辟最高 64GB Swap 虚拟内存，联动分配最高 48GB 的 JVM 堆内存（`-Xmx`），彻底杜绝反编译大包时的内存溢出（OOM）与磁盘写满故障。
-- 智能增量 Diff 引擎：专为数十万反编译小文件场景设计。使用内置轻量脚本基于文件元数据与 Hash 预检，绕过 Git 极其耗时的重命名相似度计算，秒级过滤混淆变动，精准提取核心业务同名类的行级修改，并打包输出高价值的 `diff.patch.zip`。
-- 事务性状态持久化：版本与直链记录仅在产物成功落盘并推送后才更新。若流程中途异常中断，远程记录保持不变，下次运行将自动重试失败任务，避免漏包。
+## 项目简介
 
-## 工作原理
+qqDecoder 会定时去扫 Telegram 更新频道和各大应用市场，发现新包（或者版本号没变但悄悄换了包）就自动下载拆解、提取 SubID 更新进 `data/` 里的 JSON 字典；如果碰到官方 Android 新包，还会自动唤起反编译工作流，用 Twinflame 做语义 Diff、用 JADX 出 Java 源码，最后统一挂到 GitHub Releases。
 
-1. 多源异步监控与双重比对
-   监控总线按计划定时并发探测各大分发渠道，比对本地记录的各渠道版本与下载直链。一旦发现版本严格递增或检测到同版本静默换包，即刻压入待处理任务列表。
-2. 跨市场静默下载与协议适配
-   下载引擎根据目标渠道域名自动匹配合规请求头（如强制 IPv4 解析、Android 原生下载器 UA、特定防盗链 Referer 等），规避反爬防火墙的域名劫持与连接重置，获取无损安装包。
-3. 容器穿透解包与元数据抽取
-   对下载的产物执行格式自适应解包（支持 `.apk`、`.exe`、`.dmg`、`.deb`、`.rpm` 等各类格式）。调用 AAPT 工具或底层字节码扫描器，解析提取完整的应用版本号、构建批次号（Build No）及手机/平板端 SubID。
-4. 数据库事务落盘与字典编译
-   将提取出的版本实体以原子写入形式追加到原始数据库 `data/qq_subid_map.json`。随后自动唤起运行时编译器，将全量映射编译为轻量级运行时字典 `data/subid.json`，并持久化各渠道的水位线记录文件。
-5. 反编译与容错处理（仅官方 Android 主包）
-   若检测到更新来自于 Telegram 官方直链，工作流自动联动触发反编译流水线。提取 APK 中的全部 `classes*.dex`，运行 JADX 反编译为 Java 源码，配置局部包名过滤并提供退出码兼容机制。
-6. 智能源码 Diff 与补丁打包
-   通过 GitHub CLI 自动拉取上一版本的 Release 产物包解压，通过哈希与集合比对过滤混淆干扰，仅对同名实质修改的类执行行级差异提取，生成 Unified Diff 补丁并压缩打包。
-7. 资产发布与接力唤醒
-   创建 Release 并发布源码包、Diff 补丁及 SubID 元数据说明。若任务队列中仍有待处理版本，自动调用 GitHub API 触发自身工作流执行下一轮处理。
+---
 
-## 模块架构说明
+## 怎么工作
 
-工程核心脚本解耦为模块化微通道架构（位于 `scripts/` 目录）：
+- **多渠道轮询**：每天定时去查 TG 频道和 11 个应用商店/分发渠道。判断更新不光看版本号，还会比对下载直链——版本变大要抓，版本号没变但直链变了（静默换包）也抓，比本地最高记录还旧的直接跳过，省得遇到商店撤包回滚重复下载。
+- **下载与拆解**：按目标域名自动配上合适的 `Referer`、Android 下载器 UA 和 `-4`（强制走 IPv4），绕开常见防盗链和坏 IPv6 节点。支持 `.apk`、`.ipa`、`.exe`、`.dmg`、`.deb`、`.rpm`、`.AppImage`，下回来按格式解包提取 SubID：
+  - Android：调 `aapt` 读 `AndroidManifest.xml`，拿手机端（`AppSetting_params`）和平板端（`AppSetting_params_pad`）的 9 位 SubID 与构建号。
+  - iOS：读 `Info.plist`，再扫脱壳 Mach-O 二进制抓成对的 SubID。
+  - 桌面端（Windows / macOS / Linux）：翻里面的 `major.node`（或其他 `.node`）找 `QQAppId/` 或 `537` 开头的 9 位号。
+- **数据写入与编译**：提取成功后以原子写入的方式追加到 `data/qq_subid_map.json`（同时留一份 `.bak`），再由 `scripts/subid_compiler.py` 编译成轻量字典 `data/subid.json`，方便下游（比如 QQNT-Patcher）直接读取。各渠道的水位线文件只有真正提取成功了才更新，中途挂掉下次会自动重试。
+- **DEX 语义 Diff**：只给官方 Android 包跑，不用全量逐字节硬比 Smali。先把新旧 DEX 压成指纹用 Twinflame 做混淆语义对齐（产出的 `dex_fingerprint.tfr` 会顺手上传到 Release，下一轮直接复用，省掉重复构建指纹的时间），再按 `report.json` 只把真正改动的类交给 Baksmali（关闭调试信息与 accessor 注释，按 64 KB 动态分批）生成精简的 `diff_output.zip`。像 `jen/jd.smali` 这类短路径混淆类都会保留，只排掉 `androidx`/`kotlin`/`okhttp` 等标准三方库和合成类；同时出现在新增和删除列表里的非短混淆同名类（通常是大改跌破阈值或兄弟类抢位），会自动捞回 `modified/` 并加上 `RECOVERED_` 前缀。
+- **JADX 反编译与算力调度**：GitHub Actions 机器盘大小不固定，跑之前会先清掉用不到的预装工具、挑剩余空间最大的分区，留出 16 GB 安全垫后再动态开最高 64 GB 的 Swap，并把 JADX 堆内存最高拉到 60 GB，尽量不让大包 OOM。JDK 目前用 `setup-java@v5` + `microsoft` 发行版。
 
-```text
-scripts/
-├── channels/                    # 渠道探测插件目录
-│   ├── __init__.py              # 通道统一调度注册表
-│   ├── telegram.py              # Telegram 官方更新监控
-│   ├── xiaomi.py                # 小米应用商店 (APM 私有签名与下载调度)
-│   ├── oppo.py                  # OPPO 软件商店 (动态双 Salt 逆向与 302 换取)
-│   ├── huawei.py                # 华为应用市场 (HiSpace 客户端报文协议)
-│   ├── vivo.py                  # vivo 应用商店 (Package 结构化开放接口)
-│   ├── honor.py                 # 荣耀应用市场 (HmacSHA256 签名体系)
-│   ├── samsung.py               # 三星应用商店 (Galaxy Store ODC XML 协议)
-│   ├── yingyongbao.py           # 腾讯应用宝 (微下载与固定 CDN 解析)
-│   └── wandoujia.py             # 豌豆荚 (PP助手详情与直链)
-├── extractor.py                 # 跨市场通用下载、日期校验、AAPT 解包提取工具
-├── subid_compiler.py            # 运行时字典编译器 (方案 A 规范)
-├── build_subid_database.py      # 历史全量回溯与自愈流水线
-├── audit_database.py            # 数据库单调性与异常离群点深度审计工具
-└── daily_monitor.py             # 每日增量监听与多通道调度总线入口
+---
+
+## 支持渠道
+
+### 官方渠道
+- **Telegram [@qq_updatelog](https://t.me/s/qq_updatelog)**：覆盖 Android / Windows / macOS / Linux，正式版和 `#Beta` 分开记水位线；解析时会自动过滤空文本/零宽字符的幽灵残留链接，有多个候选链接时按“版本号是否匹配正文 / 是否标了官网 / 是否为 `.deb`”择优。
+
+### 厂商应用市场
+- **小米**：APM 私有协议签名与下载调度。
+- **OPPO / 一加 / realme**：双 Salt 动态签名并穿透 302 换取真实 CDN 直链。
+- **vivo**：`port/package` 结构化接口。
+- **华为**：HiSpace 客户端接口。
+- **荣耀**：独立 HmacSHA256 签名与下载调度。
+- **三星**：Galaxy Store 国区 ODC XML 协议，自动把易出问题的域名洗成 `imtt.dd.qq.com`。
+
+### 第三方分发与 iOS
+- **腾讯应用宝**：微下载页面解析直链。
+- **豌豆荚（PP 助手）**：详情页解析普通下载链接。
+- **应用汇**：客户端原生移动 API。
+- **百度手机助手**：因为百度详情页 `docid` 会随版本变，所以会先搜 `mobile.baidu.com/search?w=QQ` 动态定位最新 `docid`，再抓详情页校验包名。
+- **苹果 App Store**：查 iTunes API 拿版本号，再通过 ARMConverter 申请脱壳 IPA 直链（需要配置 `ARMCONVERTER_SESSION`）。
+
+---
+
+## 产物说明
+
+每次 `decompile.yml` 跑完发到 GitHub Releases（Beta 版统一用 `v<版本号>-Beta` 并标为 Pre-release），附件一般包含这些：
+
+- `java_output.zip`：JADX 反编译出来的 Java 源码包。
+- `dex_archive.zip`：这版 APK 里提取出来的全部 `classes*.dex`。
+- `dex_fingerprint.tfr`：Twinflame 预编译的二进制指纹，下个版本对比时直接复用。
+- `diff_output.zip`：精简后的差异包，里面有：
+  - `modified/`：语义修改类的单文件 `.diff`（改名对齐的带 `RENAMED_` 前缀，从删/增交集捞回的非短混淆同名类带 `RECOVERED_` 前缀）。
+  - `modified_all_index.tsv`：全部修改类的索引（含 `magnitude`、`match_distance`、`anchored`、`confidence`、`source`）。
+  - `renamed_modified.tsv`：改名且有逻辑修改的新旧类名对照表。
+  - `removed_classes.txt` / `added_classes.txt`：纯移除和纯新增的类名清单（不再往 zip 里塞几十万份完整 smali）。
+  - `same_name_collision_obfuscated.txt`：短混淆名（≤2 字符）同时出现在删/增里的碰撞清单，没强行凑对。
+  - `stats.json`：本轮统计数字。
+- `diff_mapping.txt`：Twinflame 基于保留 `SourceFile` 属性生成的反混淆映射。
+- `report.json`：Twinflame 输出的完整 schema v3 报告。
+
+---
+
+## 怎么部署
+
+### 1. 打开工作流写入权限
+工作流需要自动往仓库提交 `data/` 更新、发 Release 以及唤起后续任务：
+1. 打开仓库 **Settings** -> **Actions** -> **General**。
+2. 拉到底部 **Workflow permissions**，选 **Read and write permissions**。
+3. 勾选 **Allow GitHub Actions to create and approve pull requests**，点 **Save**。
+
+### 2. 配置 Secrets（按需，不配只影响对应功能）
+在 **Settings** -> **Secrets and variables** -> **Actions** 里添加：
+- `TDL_SESSION_BASE64`：Telegram `tdl` 登录会话的 base64，跑历史回溯或拉 TG 备份链接时用。
+- `ARMCONVERTER_SESSION`：ARMConverter 的 `session` Cookie，不配（或过期报 `401`）只会跳过 App Store 渠道，不影响其他市场。
+- `SCRAPER_API_KEY`：百度手机助手直连被拦时的代理兜底，平时直连正常的话不用配。
+
+---
+
+## 常用工作流
+
+- **`daily_qq_monitor.yml`（Daily QQ Monitor & SubID Sync）**：每天北京时间早上 8:00（UTC 0:00）自动跑一轮，扫完 TG 和 11 个渠道后把 `data/` 推回 `main`（遇到并发冲突会自动切到最新 `origin/main` 重跑增量合入，避免把 JSON 合并坏）。检测到官方 Android 新包就自动触发 `decompile.yml`。
+- **`decompile.yml`（Auto Decompile & Twinflame DEX Diff QQ APK）**：反编译与 Twinflame DEX Diff 主流程，带 `concurrency` 锁防止并发打架。手动触发常用参数：
+  - `apk_url` / `version_short` / `is_beta`：留空会自动扫频道；如果队列里有多个未处理版本，发完这一版会自动接力触发下一轮。
+  - `decompile_all`：是否把整个 APK 的 DEX 全量反编译成 Java 源码。
+  - `max_smali_diff`：最多给多少个语义修改类生成 Smali Diff（默认 `20000`，当个保险丝防超大版本跑爆，超出时完整列表仍会写进 `modified_all_index.tsv`）。
+- **`test-extract-appid.yml`**：手动丢一个安装包直链（`.apk/.exe/.dmg/.deb/.rpm/.AppImage`）进去，快速提取 SubID 并入库。
+- **`crawl_all_2025.yml`**：按起始日期回溯扫 TG 历史消息补库，快到运行时限会写 `data/.has_more` 并自动唤起下一次接力。
+- **`test_download_ipa.yml` / `test-apkhound-diff.yml`**：用来单独测试脱壳 IPA 下载和 APKHound 混淆 Diff 的实验工作流。
+
+另外本地想检查数据库有没有格式错配或断崖倒退，直接在根目录跑：
+```bash
+python check_database.py
 ```
 
-## 配置与部署
+---
 
-如需在个人仓库中运行此项目，请按以下步骤配置：
+## 项目结构
 
-### 1. 开启工作流写入权限
-工作流需要自动提交版本记录、发布 Release 并支持自动触发后续任务，必须为 `GITHUB_TOKEN` 授予写入权限：
-1. 打开 GitHub 仓库，进入 **Settings**。
-2. 在左侧菜单中进入 **Actions** -> **General**。
-3. 滚动到底部找到 **Workflow permissions**，选择 **Read and write permissions**。
-4. 勾选下方 **Allow GitHub Actions to create and approve pull requests**，点击 **Save** 保存。
+```text
+qqDecoder/
+├── .github/workflows/
+│   ├── daily_qq_monitor.yml    # 定时监控全渠道更新并联动反编译
+│   ├── decompile.yml           # JADX 反编译 + Twinflame DEX Diff + 发 Release
+│   ├── test-extract-appid.yml  # 手动单包提取 SubID 入库
+│   ├── crawl_all_2025.yml      # 历史消息批量回溯与断点接力
+│   ├── test_download_ipa.yml   # iOS 脱壳 IPA 下载与扫描测试
+│   └── test-apkhound-diff.yml  # APKHound 混淆 Diff 压测（实验）
+├── scripts/
+│   ├── channels/               # 各渠道探测脚本
+│   │   ├── __init__.py
+│   │   ├── telegram.py         # TG 官方更新频道（过滤空文本幽灵链接）
+│   │   ├── appstore.py         # 苹果 App Store + ARMConverter
+│   │   ├── yingyongbao.py      # 腾讯应用宝
+│   │   ├── wandoujia.py        # 豌豆荚（PP 助手）
+│   │   ├── xiaomi.py           # 小米应用商店
+│   │   ├── oppo.py             # OPPO / 一加 / realme
+│   │   ├── vivo.py             # vivo 应用商店
+│   │   ├── huawei.py           # 华为应用市场
+│   │   ├── honor.py            # 荣耀应用市场
+│   │   ├── samsung.py          # 三星应用商店
+│   │   ├── appchina.py         # 应用汇
+│   │   └── baidu.py            # 百度手机助手（搜索页动态定位 docid）
+│   ├── daily_monitor.py        # 每日增量监控调度入口
+│   ├── extractor.py            # 全平台下载、解包与 SubID 提取
+│   ├── subid_compiler.py       # 编译运行时字典 data/subid.json
+│   ├── build_subid_database.py # 历史全量回溯流水线
+│   └── audit_database.py       # 简易数据库审计脚本
+├── data/
+│   ├── qq_subid_map.json       # 全量原始 SubID 记录
+│   ├── subid.json              # 编译后的轻量运行时字典
+│   └── *_latest_version.txt    # 各渠道版本与直链水位线
+├── check_database.py           # 数据库健康度体检脚本
+├── latest_version.txt          # decompile.yml 独立扫描时的最新直链记录
+├── scan_files.py               # 扫描合并工程文件脚本
+└── README.md
+```
 
-### 2. 运行工作流
-- 定时自动检测（`daily_qq_monitor.yml`）：默认每天自动运行检测。轮询全网八大渠道，提取 SubID 自动入库并推送到主分支；若检测到官方 Android 正式版更新，自动唤醒反编译流水线。
-- 手动单包快速录入（`test-extract-appid.yml`）：支持手动输入任意渠道的安装包下载链接和版本号，自动解包分析 SubID，完成数据库写入与推送。
-- 手动按需反编译（`decompile.yml`）：
-  - `decompile_all`：是否完整反编译整个 APK。
-  - `decompile_mobileqq`：局部反编译时是否包含 `com.tencent.mobileqq`。
-  - `decompile_qqnt`：局部反编译时是否包含 `com.tencent.qqnt`。
-
-## 性能与架构说明
-
-### 版本与直链双重联合感知设计
-传统爬虫单靠版本号字段检测更新，在面对大厂“悄悄换包”（版本号保持不变，但包内代码及 SubID 变更）时会彻底漏报；而单纯依赖 URL 变动，又会因厂商临时回滚旧版本触发重复无效下载。
-本项目引入复合判定：
-1. 线上版本号严格递增时，正常判定为新版本；
-2. 线上版本号与本地记录一致，但下载直链发生变更时，判定为同版本静默换包并触发收录；
-3. 线上版本号落后于本地最高水位线时，判定为渠道撤包回滚，自动跳过。
-兼顾了数据收录的时效性与历史单调性。
-
-### 针对反编译场景的 Diff 优化
-在面对十万级混淆 Java 源码时，传统的 `git diff --no-index` 会因为混淆导致的类名变化触发代价极高的重命名相似度匹配（时间复杂度高达 O(N*M)），导致 CPU 卡死，并生成动辄数 GB、充斥垃圾数据的无意义补丁。
-本项目通过 Python 预筛选：
-1. 先比对文件路径集合，确定增删文件；
-2. 对同名文件优先比对文件尺寸，尺寸一致再计算 MD5；
-3. 仅对同名且内容发生变化的类执行行级差异生成。
-全流程在 1 分钟内即可完成数十万文件的比对，产出的补丁体积通常仅数兆字节，且具备实际可读性。
-
-### 自适应虚拟内存设计
-GitHub Actions 分配给各运行环境的物理机器规格存在随机性（部分为 150GB 单盘机，部分为根目录 30GB、临时目录 70GB 的分盘机）。硬编码 Swap 大小容易在分盘机上触发磁盘耗尽。
-自适应算法根据当前物理盘容量动态伸缩，确保在单盘大盘机上跑满 64GB 虚拟内存以提高反编译吞吐量，在小盘或分盘机上收缩至安全阈值，兼顾性能与运行稳定性。
+---
 
 ## 鸣谢
 
-- 感谢 Telegram 频道 [@qq_updatelog](https://t.me/s/qq_updatelog) 持续提供最新的 QQ 官方更新日志与直链归档。
-- 感谢 [AppMarket](https://github.com/HSSkyBoy/AppMarket) 提供的协议思路与技术积累。
-- 感谢 [JADX](https://github.com/skylot/jadx) 提供的 Dex 到 Java 反编译工具链。
+- [@qq_updatelog](https://t.me/s/qq_updatelog)：持续整理最新的 QQ 更新日志和下载直链
+- [Twinflame](https://github.com/ankorio/twinflame) / [CattaFish/twinflame](https://github.com/CattaFish/twinflame)：DEX 结构语义对比引擎
+- [AppMarket](https://github.com/HSSkyBoy/AppMarket)：应用市场接口与签名算法参考
+- [JADX](https://github.com/skylot/jadx)：DEX 到 Java 源码反编译工具
+- [Baksmali / Smali](https://github.com/baksmali/smali)：按需反编译 Smali 字节码
+
+---
 
 ## 免责声明
 
-本项目仅用于个人学习、系统安全研究和反编译逆向技术交流，请勿用于任何商业用途或侵犯第三方合法权益的行为。
+本项目仅供个人学习、系统安全研究和逆向技术交流使用，请勿用于任何商业用途或侵犯第三方合法权益的场景，由此产生的后果由使用者自行承担。
