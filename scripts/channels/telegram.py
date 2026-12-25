@@ -11,37 +11,34 @@ VALID_PACKAGE_DOMAINS = ("qq.com", "myapp.com", "gtimg.cn", "gtimg.com")
 
 # 支持 9.3.85 / 9.3.85.43095 / 9.3.85(43095) / 9.3.85 (43095) / 3.2.25-43095 / 3.2.25_43095
 VER_TOKEN = r"([0-9]+(?:\.[0-9]+)+(?:\s*\([0-9]+\)|[-_][0-9]{4,6})?)"
+ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]+")
+
+
+def clean_link_text(text: str) -> str:
+    """剔除零宽字符和首尾空白，过滤 Telegram 模板残留的隐形空链接"""
+    return ZERO_WIDTH_RE.sub("", text or "").strip()
 
 
 def clean_version_str(v_str: str) -> str:
     if not v_str:
         return ""
     s = str(v_str).strip()
-    # 将 "9.3.85 (43095)" / "9.3.85(43095)" / "9.3.85-43095" / "9.3.85_43095" 统一归一化为 "9.3.85.43095"
     m4 = re.match(r"^(\d+\.\d+\.\d+)\s*[-._(]\s*(\d{4,6})\)?$", s)
     if m4:
         return f"{m4.group(1)}.{m4.group(2)}"
-    # 去掉其余括注（如 9.3.85.43200 (16920) 中的 versionCode）
     s = re.sub(r"\s*\([^)]*\)", "", s).strip()
     return s
 
 
-def extract_4part_ver_from_url(url: str, base_ver: str) -> str:
-    """当正文只有 3 段版本号时，尝试从直链文件名中补全点号或短横线连接的 4~6 位构建号"""
-    if not url or not base_ver:
-        return base_ver
-    base_parts = re.findall(r"\d+", base_ver)
-    if len(base_parts) != 3:
-        return base_ver
-
+def extract_explicit_4part_ver(url: str) -> str:
+    """提取直链文件名中显式出现的 4 段版本号（仅认点号或短横线连接，避免误抓日期）"""
+    if not url:
+        return ""
     fname = url.split("?")[0].split("/")[-1]
-    # 仅匹配 "." 或 "-" 连接的构建号，避免误把官网文件名里的 _260401_ 日期当成构建号
     m4 = re.search(r"(\d+\.\d+\.\d+)[.-](\d{4,6})", fname)
     if m4:
-        u_parts = m4.group(1).split(".")
-        if u_parts == base_parts:
-            return f"{m4.group(1)}.{m4.group(2)}"
-    return base_ver
+        return f"{m4.group(1)}.{m4.group(2)}"
+    return ""
 
 
 def normalize_arch_from_link(a_txt: str, href: str, platform: str = "") -> str:
@@ -108,20 +105,13 @@ def is_telegram_beta_message(text: str, html: str) -> bool:
     t_clean = text.strip()
     h_low = html.lower()
 
-    # 1. 纯文本标签（支持全角 ＃ 与半角 #）
     if re.search(r"[#＃](?:Beta|Little_Beta)\b", t_clean, re.IGNORECASE):
         return True
-
-    # 2. Telegram Web Tag 链接实体
     if "%23beta" in h_low or "%23little_beta" in h_low:
         return True
-
-    # 3. 首行标题判定（如 "QQ_NT 9.3.85.43095 #Beta"）
     first_line = t_clean.splitlines()[0] if t_clean.splitlines() else ""
     if re.search(r"\bbeta\b", first_line, re.IGNORECASE):
         return True
-
-    # 4. 灰度与内测标签
     if re.search(r"[#＃](?:体验版|内测|灰度)\b", t_clean):
         return True
 
@@ -149,7 +139,6 @@ def parse_single_message_tasks(msg: dict):
     if m_linux:
         linux_ver = m_linux.group(1)
 
-    # 使用 finditer 避免多平台混排消息在第一处桌面端处提前终止匹配
     for m_a in re.finditer(
         rf"QQ(?:_NT)?(?:\s*(?:Android|Phone|Mobile|安卓|手机版?))?\s*[:：]?\s*{VER_TOKEN}",
         text,
@@ -199,7 +188,7 @@ def parse_single_message_tasks(msg: dict):
         and not (win_ver or mac_ver or linux_ver)
     )
 
-    tasks_by_arch = {}
+    tasks_by_arch = {}  # arch_key -> (score_tuple, task_obj)
     in_backup_section = False
 
     for line in re.split(r"<br\s*/?>|\n", html):
@@ -209,12 +198,12 @@ def parse_single_message_tasks(msg: dict):
         if not line_text and not line_a_tags:
             continue
 
-        # 关键修复：防止 "官网链接 | 频道备份" 在同一行时把官网链接也误判进备份区
         has_non_tg_link = any(
-            a.get("href", "").startswith(("http://", "https://"))
+            clean_link_text(a.get_text())
+            and a.get("href", "").startswith(("http://", "https://"))
             and "t.me/" not in a["href"]
             and "telegram.me/" not in a["href"]
-            and "备份" not in a.get_text()
+            and "备份" not in clean_link_text(a.get_text())
             for a in line_a_tags
         )
         if ("官网" in line_text or "下载" in line_text) and ("备份" not in line_text or has_non_tg_link):
@@ -222,7 +211,6 @@ def parse_single_message_tasks(msg: dict):
         elif "备份" in line_text and not has_non_tg_link:
             in_backup_section = True
 
-        # 防止纯安卓正式版更新日志正文里提到 "Windows/Mac" 导致平台漂移
         if not is_single_android:
             if re.search(r"(?<![a-zA-Z])Windows(?![a-zA-Z])", line_text, re.IGNORECASE) and (
                 win_ver or "下载" in line_text or line_text.startswith(("-", "•")) or len(line_text) < 30
@@ -244,8 +232,11 @@ def parse_single_message_tasks(msg: dict):
 
         for a in line_a_tags:
             href = a["href"].strip()
-            a_txt = a.get_text().strip()
+            a_txt = clean_link_text(a.get_text())
 
+            # 核心修复：跳过空文本/零宽字符残留的幽灵链接
+            if not a_txt:
+                continue
             if not href.startswith(("http://", "https://")):
                 continue
             if "t.me/" in href or "telegram.me/" in href or in_backup_section or "备份" in a_txt:
@@ -267,26 +258,37 @@ def parse_single_message_tasks(msg: dict):
             elif any(href_clean.endswith(ext) for ext in [".deb", ".rpm", ".appimage"]):
                 target_plat = "Linux"
 
-            ver = (
+            msg_ver = (
                 win_ver if target_plat == "Windows"
                 else mac_ver if target_plat == "macOS"
                 else linux_ver if target_plat == "Linux"
                 else android_ver
             )
 
-            if not ver or ver == "Unknown":
+            if not msg_ver or msg_ver == "Unknown":
                 continue
 
-            ver = extract_4part_ver_from_url(href, ver)
-            target_arch = normalize_arch_from_link(a_txt, href, target_plat)
+            url_ver = extract_explicit_4part_ver(href)
+            if not url_ver:
+                ver_matches_msg = 1
+                final_ver = msg_ver
+            elif len(re.findall(r"\d+", msg_ver)) == 3:
+                ver_matches_msg = 1 if url_ver.startswith(msg_ver + ".") else 0
+                final_ver = url_ver
+            else:
+                ver_matches_msg = 1 if url_ver == msg_ver else 0
+                final_ver = url_ver
 
+            target_arch = normalize_arch_from_link(a_txt, href, target_plat)
             arch_key = (target_plat, target_arch)
-            is_deb = ".deb" in href_clean or "deb" in a_txt.lower()
+            has_official_label = 1 if ("官网" in a_txt or "下载" in a_txt) else 0
+            is_deb = 1 if (".deb" in href_clean or "deb" in a_txt.lower()) else 0
+            cand_score = (ver_matches_msg, has_official_label, is_deb)
 
             task_obj = {
                 "platform": target_plat,
                 "arch": target_arch,
-                "version": ver,
+                "version": final_ver,
                 "date": date,
                 "url": href,
                 "official_url": href,
@@ -295,30 +297,31 @@ def parse_single_message_tasks(msg: dict):
                 "post_id": post_id,
             }
 
-            if arch_key not in tasks_by_arch:
-                tasks_by_arch[arch_key] = task_obj
-            elif is_deb:
-                tasks_by_arch[arch_key] = task_obj
+            if arch_key not in tasks_by_arch or cand_score > tasks_by_arch[arch_key][0]:
+                tasks_by_arch[arch_key] = (cand_score, task_obj)
 
     if ("Android", "Package") not in tasks_by_arch and android_ver:
         naked_urls = re.findall(r'https?://[a-zA-Z0-9_.-]*(?:qq\.com|myapp\.com)[^"\';\s<>]+\.apk[^"\';\s<>]*', text)
         for nu in naked_urls:
             nu_clean = nu.strip()
-            ver_final = extract_4part_ver_from_url(nu_clean, android_ver)
-            tasks_by_arch[("Android", "Package")] = {
-                "platform": "Android",
-                "arch": "Package",
-                "version": ver_final,
-                "date": date,
-                "url": nu_clean,
-                "official_url": nu_clean,
-                "is_beta": is_beta,
-                "channel": "官方",
-                "post_id": post_id,
-            }
+            ver_final = extract_explicit_4part_ver(nu_clean) or android_ver
+            tasks_by_arch[("Android", "Package")] = (
+                (1, 0, 0),
+                {
+                    "platform": "Android",
+                    "arch": "Package",
+                    "version": ver_final,
+                    "date": date,
+                    "url": nu_clean,
+                    "official_url": nu_clean,
+                    "is_beta": is_beta,
+                    "channel": "官方",
+                    "post_id": post_id,
+                },
+            )
             break
 
-    return list(tasks_by_arch.values())
+    return [t for _, t in tasks_by_arch.values()]
 
 
 def get_telegram_tasks(*args, **kwargs):
