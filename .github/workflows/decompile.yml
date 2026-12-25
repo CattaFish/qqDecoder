@@ -33,13 +33,8 @@ on:
         required: false
         type: boolean
         default: true
-      include_prefixes:
-        description: 'Diff 包名前缀白名单 (逗号分隔，留空则仅排除三方库与合成类)'
-        required: false
-        type: string
-        default: ''
       max_smali_diff:
-        description: '最多为多少个语义修改类生成 Smali Diff (防跨大版本超时)'
+        description: '最多为多少个语义修改类生成 Smali Diff (防超大版本超时)'
         required: false
         type: string
         default: '20000'
@@ -263,7 +258,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          
+
       - name: Set up JDK 17
         if: steps.check_update.outputs.has_update == 'true'
         uses: actions/setup-java@v5
@@ -396,7 +391,6 @@ jobs:
                       if c_size <= 0:
                           break
                       if c_type == 0x0102 and pos + 30 <= len(data):
-                          # ResXMLTree_attrExt 位于 ResXMLTree_node(16字节) 之后
                           _, name_idx, attr_start, attr_size, attr_count = struct.unpack_from("<IIHHH", data, pos + 16)
                           elem_name = strings[name_idx] if name_idx < len(strings) else ""
                           if elem_name == "meta-data" and attr_size >= 20:
@@ -406,7 +400,6 @@ jobs:
                                   a_pos = attr_base + i * attr_size
                                   if a_pos + 20 > len(data):
                                       break
-                                  # ResXMLTree_attribute (20字节): ns, name, rawValue, size(H), res0(B), dataType(B), data(I)
                                   _, a_name, a_val_str, _, _, a_data_type, a_data = struct.unpack_from("<IIIHBBI", data, a_pos)
                                   name_str = strings[a_name] if a_name < len(strings) else ""
                                   if a_val_str != 0xFFFFFFFF and a_val_str < len(strings):
@@ -565,10 +558,12 @@ jobs:
           ls -lh bin/baksmali.jar
 
       # ==========================================
-      # 10. 执行 Twinflame 语义比对（不在此步全量 Baksmali）
+      # 10. 执行 Twinflame 全量语义比对（不限定任何包名）
       # ==========================================
       - name: Run Twinflame Semantic Diff
         if: steps.check_update.outputs.has_update == 'true' && steps.prepare_prev.outputs.has_prev_dex == 'true'
+        env:
+          LOGURU_LEVEL: INFO
         run: |
           cd workspace
           echo "阶段一: 准备二进制指纹..."
@@ -579,7 +574,7 @@ jobs:
           fi
           twinflame prepare new_dex/ -o dex_fingerprint.tfr
 
-          echo "阶段二: 结构语义混淆比对..."
+          echo "阶段二: 结构语义混淆全量比对..."
           twinflame old.tfr dex_fingerprint.tfr \
             --find-obfuscated \
             --skip-external \
@@ -594,8 +589,8 @@ jobs:
       - name: Selective Baksmali & Generate Lean Diff
         if: steps.check_update.outputs.has_update == 'true' && steps.prepare_prev.outputs.has_prev_dex == 'true'
         env:
+          PYTHONUNBUFFERED: "1"
           BAKSMALI_BIN: ${{ github.workspace }}/bin/baksmali.jar
-          INCLUDE_PREFIXES: ${{ inputs.include_prefixes }}
           MAX_SMALI_DIFF: ${{ inputs.max_smali_diff }}
         shell: python
         run: |
@@ -647,6 +642,7 @@ jobs:
                           return norm_desc(val[key])
               return ""
 
+          # 仅排除标准三方库与合成类，保留全部短路径混淆类（如 jen/jd.smali）
           IGNORED_PREFIXES = (
               "android/", "androidx/", "kotlin/", "kotlinx/",
               "okhttp3/", "okio/", "com/squareup/", "com/google/android/",
@@ -661,11 +657,6 @@ jobs:
               "/R$",
               "/R;",
           )
-          include_prefixes = tuple(
-              p.strip().lstrip("L").replace(".", "/")
-              for p in os.environ.get("INCLUDE_PREFIXES", "").split(",")
-              if p.strip()
-          )
           try:
               max_smali_diff = int(os.environ.get("MAX_SMALI_DIFF", "20000") or "20000")
           except ValueError:
@@ -673,8 +664,6 @@ jobs:
 
           def is_ignored_desc(desc):
               inner = desc[1:] if desc.startswith("L") else desc
-              if include_prefixes and not inner.startswith(include_prefixes):
-                  return True
               if inner.startswith(IGNORED_PREFIXES):
                   return True
               if any(tok in desc for tok in NOISE_TOKENS):
@@ -717,7 +706,6 @@ jobs:
                   if rhs:
                       added_list.append(rhs)
               else:
-                  # unchanged / cosmetic：仅改名未改逻辑，记录映射而不污染 Added/Removed
                   if lhs and rhs and lhs != rhs:
                       renamed_unchanged.append((lhs, rhs, kind))
 
@@ -802,6 +790,24 @@ jobs:
 
           baksmali_bin = os.environ["BAKSMALI_BIN"]
           threads = str(os.cpu_count() or 4)
+          MAX_BATCH_BYTES = 64000  # 远低于 Linux 单参数 128KB 上限
+
+          def make_batches(cls_list):
+              batches = []
+              cur = []
+              cur_bytes = 0
+              for d in cls_list:
+                  add_len = len(d.encode("utf-8")) + (1 if cur else 0)
+                  if cur and cur_bytes + add_len > MAX_BATCH_BYTES:
+                      batches.append(cur)
+                      cur = [d]
+                      cur_bytes = len(d.encode("utf-8"))
+                  else:
+                      cur.append(d)
+                      cur_bytes += add_len
+              if cur:
+                  batches.append(cur)
+              return batches
 
           def disassemble_selected(dex_dir, descs, out_dir):
               Path(out_dir).mkdir(parents=True, exist_ok=True)
@@ -810,23 +816,37 @@ jobs:
               for d in sorted(set(descs)):
                   if d in dex_idx:
                       by_dex[dex_idx[d]].append(d)
-              for dex_path, cls_list in by_dex.items():
-                  # 每批 300 个类，避开 Linux 单参数 128KB 上限
-                  for i in range(0, len(cls_list), 300):
-                      batch = ",".join(cls_list[i : i + 300])
-                      subprocess.run(
+              for dex_path, cls_list in sorted(by_dex.items()):
+                  batches = make_batches(cls_list)
+                  print(f"  [{dex_path}] {len(cls_list)} 类 -> {len(batches)} 批")
+                  for b_idx, batch_list in enumerate(batches, 1):
+                      batch = ",".join(batch_list)
+                      proc = subprocess.run(
                           [
                               "java", "-Xms256m", "-Xmx1536m", "-XX:+UseParallelGC",
                               "-jar", baksmali_bin, "d",
                               "-j", threads,
-                              "--debug-info=false",
-                              "--accessor-comments=false",
+                              "--debug-info", "false",
+                              "--accessor-comments", "false",
                               "--classes", batch,
                               "-o", out_dir,
                               dex_path,
                           ],
-                          check=False,
+                          capture_output=True,
+                          text=True,
                       )
+                      combined = (proc.stderr or "") + (proc.stdout or "")
+                      if (
+                          proc.returncode != 0
+                          or "Too many files specified" in combined
+                          or "usage: baksmali" in combined
+                      ):
+                          print(
+                              f"::error::baksmali 失败 (rc={proc.returncode}, dex={dex_path}, "
+                              f"batch={b_idx}/{len(batches)}, size={len(batch_list)})"
+                          )
+                          print(combined[:1500])
+                          sys.exit(1)
 
           target_mod_pairs = mod_pairs[:max_smali_diff]
           if len(mod_pairs) > max_smali_diff:
@@ -881,7 +901,6 @@ jobs:
               "skipped_noise": skipped_noise,
               "unparsed": unparsed,
               "max_smali_diff": max_smali_diff,
-              "include_prefixes": list(include_prefixes),
           }
           (out_root / "stats.json").write_text(json.dumps(stats, indent=2, ensure_ascii=False), encoding="utf-8")
           print("统计结果:", json.dumps(stats, ensure_ascii=False))
