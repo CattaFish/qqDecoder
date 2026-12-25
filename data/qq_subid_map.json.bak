@@ -8048,5 +8048,93 @@
       "channel": "荣耀",
       "is_beta": false
     }
+  ],
+  "537415280": [
+    {
+      "version": "9.5.5.44795-Beta",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-24",
+      "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/7c67b38233fde5eeff45abde918fe8f0.apk",
+      "channel": "官方",
+      "is_beta": true
+    }
+  ],
+  "537415291": [
+    {
+      "version": "9.5.5.44795-Beta",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-24",
+      "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/7c67b38233fde5eeff45abde918fe8f0.apk",
+      "channel": "官方",
+      "is_beta": true
+    }
+  ],
+  "537413089": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-23",
+      "source_url": "https://appstore.vivo.com.cn/appinfo/downloadApkFile?id=40439",
+      "channel": "vivo",
+      "is_beta": false
+    }
+  ],
+  "537413128": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-23",
+      "source_url": "https://appstore.vivo.com.cn/appinfo/downloadApkFile?id=40439",
+      "channel": "vivo",
+      "is_beta": false
+    }
+  ],
+  "537413090": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-18",
+      "source_url": "https://store-drcn.hispace.dbankcloud.com/dl/appdl/application/apk/1d/1dc1388524b1445fb02846a61d6924fa/com.tencent.mobileqq.2612181121.apk?maple=0&trackId=0&distOpEntity=HWSW",
+      "channel": "华为",
+      "is_beta": false
+    }
+  ],
+  "537413129": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-18",
+      "source_url": "https://store-drcn.hispace.dbankcloud.com/dl/appdl/application/apk/1d/1dc1388524b1445fb02846a61d6924fa/com.tencent.mobileqq.2612181121.apk?maple=0&trackId=0&distOpEntity=HWSW",
+      "channel": "华为",
+      "is_beta": false
+    }
+  ],
+  "537413093": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-24",
+      "source_url": "https://storedl3.heytapdownload.com/apk/202612/18/bfeaa25a58980150124ae5f5439ff5d7.apk?sign=d4b499d3566713a04f4948f74c283e7b&t=6B2CA137&m=e95c9199b2d59d112f8a41911f3c8290&hm=8100665d6a5e3fe91c928b6e747acdf6",
+      "channel": "OPPO",
+      "is_beta": false
+    }
+  ],
+  "537413132": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-24",
+      "source_url": "https://storedl3.heytapdownload.com/apk/202612/18/bfeaa25a58980150124ae5f5439ff5d7.apk?sign=d4b499d3566713a04f4948f74c283e7b&t=6B2CA137&m=e95c9199b2d59d112f8a41911f3c8290&hm=8100665d6a5e3fe91c928b6e747acdf6",
+      "channel": "OPPO",
+      "is_beta": false
+    }
   ]
 }
