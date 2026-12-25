@@ -9,7 +9,8 @@ from bs4 import BeautifulSoup
 from extractor import validate_date_str
 
 BAIDU_SEARCH_URL = "https://mobile.baidu.com/search?w=QQ"
-BAIDU_FALLBACK_URL = "https://mobile.baidu.com/item?docid=5016045026"
+BAIDU_FALLBACK_URL = "https://mobile.baidu.com/item?docid=5016338654"
+BAIDU_ASSISTANT_HASH = "9197c4deaac0b93a3df17edf7d05969e"
 
 DEFAULT_HEADERS = {
     "User-Agent": (
@@ -88,8 +89,7 @@ def extract_initial_state(html_text: str):
     if start_json == -1:
         return None
     try:
-        decoder = json.JSONDecoder()
-        obj, _ = decoder.raw_decode(html_text, start_json)
+        obj, _ = json.JSONDecoder().raw_decode(html_text, start_json)
         return obj
     except Exception as e:
         print(f"[百度监控] 解析 window.__INITIAL_STATE__ 异常: {e}")
@@ -97,15 +97,30 @@ def extract_initial_state(html_text: str):
 
 
 def find_all_qq_nodes(node, out: list):
-    """递归收集所有属于 com.tencent.mobileqq 的字典节点"""
+    """详情页递归收集属于 com.tencent.mobileqq 的字典节点"""
     if isinstance(node, dict):
-        if node.get("package") == "com.tencent.mobileqq":
+        if str(node.get("package") or "").strip() == "com.tencent.mobileqq":
             out.append(node)
         for v in node.values():
             find_all_qq_nodes(v, out)
     elif isinstance(node, list):
         for it in node:
             find_all_qq_nodes(it, out)
+
+
+def find_search_candidates(node, out: list):
+    """搜索页递归收集 QQ 候选节点（搜索页无 package 字段，按 sname='QQ' + docid 识别）"""
+    if isinstance(node, dict):
+        pkg = str(node.get("package") or "").strip()
+        sname = str(node.get("sname") or "").strip()
+        docid = str(node.get("docid") or node.get("docId") or "").strip()
+        if pkg == "com.tencent.mobileqq" or (sname.upper() == "QQ" and docid.isdigit()):
+            out.append(node)
+        for v in node.values():
+            find_search_candidates(v, out)
+    elif isinstance(node, list):
+        for it in node:
+            find_search_candidates(it, out)
 
 
 def extract_node_fields(node: dict) -> dict:
@@ -116,17 +131,24 @@ def extract_node_fields(node: dict) -> dict:
     )
     if cand_url and "gdown.baidu.com" not in cand_url:
         cand_url = ""
-    if "9197c4deaac0b93a3df17edf7d05969e" in cand_url:
+    if BAIDU_ASSISTANT_HASH in cand_url:
         cand_url = ""
 
     docid = str(node.get("docid") or node.get("docId") or "").strip()
-    pid = str(node.get("pid") or node.get("packageId") or "").strip()
+    packageid = str(node.get("packageid") or node.get("packageId") or "").strip()
+    pkg = str(node.get("package") or "").strip()
+    str_dl = str(node.get("strDownload") or "").strip()
+    sname = str(node.get("sname") or "").strip()
+
     return {
+        "sname": sname,
+        "package": pkg,
         "version": ver,
         "date": parse_baidu_date(raw_date),
         "download_url": cand_url,
         "docid": docid if docid.isdigit() else "",
-        "pid": pid if pid.isdigit() else "",
+        "packageid": packageid if packageid.isdigit() else "",
+        "str_download": str_dl,
     }
 
 
@@ -140,84 +162,38 @@ def pick_best_qq_info(nodes: list, require_download: bool = False):
         key=lambda c: (
             1 if c["download_url"] else 0,
             ver_tuple(c["version"]),
-            1 if c["pid"] else 0,
-            1 if c["docid"] else 0,
+            int(c["docid"]) if c["docid"] else 0,
         ),
         reverse=True,
     )
     return candidates[0]
 
 
-def get_baidu_info():
-    """获取百度手机助手 QQ 的版本信息与真实普通下载直链（动态定位最新 pid/docid）"""
-    print("[百度监控] 正在通过搜索页动态定位 QQ 最新条目...")
-    search_html = fetch_page_html(BAIDU_SEARCH_URL)
-    target_url = None
-    html_text = None
-
-    if search_html:
-        state = extract_initial_state(search_html)
-        if state:
-            qq_nodes = []
-            find_all_qq_nodes(state, qq_nodes)
-            best = pick_best_qq_info(qq_nodes, require_download=False)
-            if best:
-                print(
-                    f"[百度监控] 搜索页命中 com.tencent.mobileqq: ver={best['version'] or '未知'} "
-                    f"| pid={best['pid'] or '无'} | docid={best['docid'] or '无'} "
-                    f"| 直链={'有' if best['download_url'] else '无'}"
-                )
-                if best["version"] and best["download_url"]:
-                    return {
-                        "version": best["version"],
-                        "date": best["date"] or time.strftime("%Y-%m-%d"),
-                        "download_url": best["download_url"],
-                        "channel": "百度",
-                    }
-                if best["pid"]:
-                    target_url = f"https://mobile.baidu.com/item?pid={best['pid']}"
-                elif best["docid"]:
-                    target_url = f"https://mobile.baidu.com/item?docid={best['docid']}"
-            else:
-                print("[百度监控] 搜索页状态树未发现 com.tencent.mobileqq 节点")
-        else:
-            print("[百度监控] 搜索页未发现 window.__INITIAL_STATE__（可能为纯 CSR 或拦截页）")
-
-        if not target_url:
-            norm_search = unescape_url(search_html)
-            m_pkg = re.search(
-                r'com\.tencent\.mobileqq.{0,500}?(pid|docid)["\']?\s*[:=]\s*["\']?(\d{5,})',
-                norm_search,
-                re.DOTALL,
-            )
-            if m_pkg:
-                target_url = f"https://mobile.baidu.com/item?{m_pkg.group(1)}={m_pkg.group(2)}"
-
-    if target_url:
-        print(f"[百度监控] 正在抓取动态定位的详情页: {target_url}")
-        html_text = fetch_page_html(target_url)
-    else:
-        print(f"[百度监控] 搜索动态定位未命中，回退抓取默认详情页: {BAIDU_FALLBACK_URL}")
-        html_text = fetch_page_html(BAIDU_FALLBACK_URL)
-
+def parse_detail_page(html_text: str):
+    """解析详情页，确认属于 com.tencent.mobileqq 并提取版本、日期和普通下载直链"""
     if not html_text:
-        print("[百度监控] 获取详情页内容失败")
         return None
 
     version = None
     date_str = None
     download_url = None
+    verified_pkg = "com.tencent.mobileqq" in html_text
 
     # 方案 A: 从 window.__INITIAL_STATE__ 精确抽取版本号最高的 com.tencent.mobileqq 节点
     state_json = extract_initial_state(html_text)
     if state_json:
         qq_nodes = []
         find_all_qq_nodes(state_json, qq_nodes)
-        best = pick_best_qq_info(qq_nodes, require_download=True) or pick_best_qq_info(qq_nodes, require_download=False)
-        if best:
-            version = best["version"] or None
-            date_str = best["date"]
-            download_url = best["download_url"] or None
+        if qq_nodes:
+            verified_pkg = True
+            best = pick_best_qq_info(qq_nodes, require_download=True) or pick_best_qq_info(qq_nodes, require_download=False)
+            if best:
+                version = best["version"] or None
+                date_str = best["date"]
+                download_url = best["download_url"] or None
+
+    if not verified_pkg:
+        return None
 
     # 方案 B: 文本与反斜杠归一化正则兜底
     if not version or not download_url:
@@ -241,20 +217,72 @@ def get_baidu_info():
                 norm_html,
             )
             for cleaned in cand_matches:
-                if "9197c4deaac0b93a3df17edf7d05969e" not in cleaned:
+                if BAIDU_ASSISTANT_HASH not in cleaned:
                     download_url = cleaned
                     break
 
-    if not date_str:
-        date_str = time.strftime("%Y-%m-%d")
-
     if not version or not download_url:
-        print(f"[百度监控] 解析异常: 版本={version}, 下载URL={download_url}")
+        print(f"[百度监控] 详情页解析不完整: 版本={version}, 下载URL={download_url}")
         return None
 
     return {
         "version": version,
-        "date": date_str,
+        "date": date_str or time.strftime("%Y-%m-%d"),
         "download_url": unescape_url(download_url),
         "channel": "百度",
     }
+
+
+def get_baidu_info():
+    """获取百度手机助手 QQ 的版本信息与真实普通下载直链（动态搜索最新 docid）"""
+    print("[百度监控] 正在通过搜索页动态定位 QQ 最新条目...")
+    search_html = fetch_page_html(BAIDU_SEARCH_URL)
+
+    candidate_docids = []
+    if search_html:
+        state = extract_initial_state(search_html)
+        if state:
+            raw_nodes = []
+            find_search_candidates(state, raw_nodes)
+            infos = [extract_node_fields(n) for n in raw_nodes]
+            infos.sort(
+                key=lambda c: (
+                    1 if c["package"] == "com.tencent.mobileqq" else 0,
+                    1 if c["download_url"] else 0,
+                    1 if "亿" in c["str_download"] else 0,
+                    ver_tuple(c["version"]),
+                    int(c["docid"]) if c["docid"] else 0,
+                ),
+                reverse=True,
+            )
+
+            seen = set()
+            for info in infos:
+                if info["version"] and info["download_url"] and info["package"] == "com.tencent.mobileqq":
+                    return {
+                        "version": info["version"],
+                        "date": info["date"] or time.strftime("%Y-%m-%d"),
+                        "download_url": info["download_url"],
+                        "channel": "百度",
+                    }
+                if info["docid"] and info["docid"] not in seen:
+                    seen.add(info["docid"])
+                    candidate_docids.append(info)
+        else:
+            print("[百度监控] 搜索页未发现 window.__INITIAL_STATE__（可能为纯 CSR 或拦截页）")
+
+    for info in candidate_docids[:3]:
+        target_url = f"https://mobile.baidu.com/item?docid={info['docid']}"
+        print(
+            f"[百度监控] 搜索页命中候选: sname={info['sname'] or '无'} | "
+            f"docid={info['docid']} | packageid={info['packageid'] or '无'} -> {target_url}"
+        )
+        detail_html = fetch_page_html(target_url)
+        result = parse_detail_page(detail_html)
+        if result:
+            return result
+        print(f"[百度监控] 候选 docid={info['docid']} 未校验为 com.tencent.mobileqq 或解析失败，尝试下一项")
+
+    print(f"[百度监控] 搜索动态定位未命中，回退抓取默认详情页: {BAIDU_FALLBACK_URL}")
+    fallback_html = fetch_page_html(BAIDU_FALLBACK_URL)
+    return parse_detail_page(fallback_html)
