@@ -3,7 +3,9 @@ import datetime
 import hashlib
 import re
 import time
+import urllib.parse
 import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape as xml_escape
 import requests
 from extractor import validate_date_str
 
@@ -24,7 +26,7 @@ def call_samsung_api(req_id: str, req_name: str, params: dict):
     stduk, trans_id = get_samsung_credentials()
     now_ms = int(time.time() * 1000)
 
-    param_xml = "".join(f'<param name="{k}">{v}</param>' for k, v in params.items())
+    param_xml = "".join(f'<param name="{k}">{xml_escape(str(v))}</param>' for k, v in params.items())
     body = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
 <SamsungProtocol networkType="0" version2="4.6.08.11" lang="zh_CN" openApiVersion="32" deviceModel="SM-S9280" deviceMakerName="samsung" deviceMakerType="0" mcc="460" mnc="00" csc="CHC" odcVersion="4.6.08.11" storeFilter="" supportFeature="" version="7.8" filter="1" odcType="01" storeMode="0" cacheVersion="1" systemId="{now_ms}" sessionId="{INST_ID}" logId="{stduk[:16]}" deviceFeature="locale=zh_CN||abi64=arm64-v8a||oneUiVersion=60100" userMode="0">
     <request name="{req_name}" id="{req_id}" numParam="{len(params)}" transactionId="{trans_id}">
@@ -61,7 +63,7 @@ def get_samsung_info():
             "alignOrder": "bestMatch", "startNum": "1", "endNum": "5",
             "contentType": "all", "storeContentType": "Apps", "status": "0",
             "qlDomainCode": "sa", "qlDeviceType": "phone", "qlInputMethod": "",
-            "imei": INST_ID, "stduk": stduk, "extuk": INST_ID, "runestoneYn": "N"
+            "imei": INST_ID, "stduk": stduk, "extuk": INST_ID, "runestoneYn": "N",
         }
         items = call_samsung_api("2040", "searchProductListEx2Notc", search_params)
         target = next((it for it in items if it.get("GUID") == "com.tencent.mobileqq" or "QQ" == it.get("productName", "").strip()), None)
@@ -81,7 +83,7 @@ def get_samsung_info():
         dl_params = {
             "GUID": guid, "imei": INST_ID, "stduk": stduk, "extuk": INST_ID,
             "dowloadType": "new", "autoUpdateYN": "N", "deepLinkSource": "N",
-            "predeployed": "0", "resumeYN": "N", "productID": pid
+            "predeployed": "0", "resumeYN": "N", "productID": pid,
         }
         dl_res = call_samsung_api("2311", "downloadEx2", dl_params)
         download_url = dl_res[0].get("downLoadURI") or dl_res[0].get("downloadURI") if dl_res else ""
@@ -89,7 +91,7 @@ def get_samsung_info():
         if not download_url:
             t_params = {
                 "stduk": stduk, "extuk": INST_ID, "GUID": guid,
-                "tencentSource": "general", "lastInterfaceName": "searchProductListEx2Notc"
+                "tencentSource": "general", "lastInterfaceName": "searchProductListEx2Notc",
             }
             t_res = call_samsung_api("2801", "downloadInfoForTencent", t_params)
             download_url = t_res[0].get("downLoadURI") or t_res[0].get("downloadURI") if t_res else ""
@@ -98,20 +100,22 @@ def get_samsung_info():
             print("[三星监控] 未能提取到下载直链")
             return None
 
-        # ★ 核心脱壳清洗：将易触发 IPv6 坏节点跳转的域名彻底转换为已实测通过的 imtt.dd.qq.com
-        if "myapp.com" in download_url or "cdntips.net" in download_url:
-            m_path = re.search(r"/(sjy\.\d+/[^?]+)", download_url)
-            if m_path:
-                clean_path = m_path.group(1)
-                download_url = f"https://imtt.dd.qq.com/{clean_path}?fsname=com.tencent.mobileqq_9.3.75.apk"
-
-        # 智能版本推断：从直链文件名中精准提炼版本
+        # 先从原始直链文件名中提炼版本，避免被域名清洗逻辑覆盖
         m_fs = re.search(r"_(\d+\.\d+\.\d+(?:\.\d+)?)\.apk", download_url)
         final_ver = m_fs.group(1) if m_fs else version_name
 
         if not final_ver:
             print("[三星监控] 未能获取到有效版本号")
             return None
+
+        # ★ 核心脱壳清洗：将易触发 IPv6 坏节点跳转的域名转换为 imtt.dd.qq.com，保留原始参数且不硬编码版本
+        if "myapp.com" in download_url or "cdntips.net" in download_url:
+            m_path = re.search(r"/(sjy\.\d+/[^?]+)", download_url)
+            if m_path:
+                clean_path = m_path.group(1)
+                orig_query = urllib.parse.urlsplit(download_url).query
+                query = orig_query if orig_query else f"fsname=com.tencent.mobileqq_{final_ver}.apk"
+                download_url = f"https://imtt.dd.qq.com/{clean_path}?{query}"
 
         return {
             "version": final_ver,
