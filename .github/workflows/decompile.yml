@@ -89,10 +89,14 @@ jobs:
                   blocks = ch_html.split('class="tgme_widget_message_wrap')
                   for b in reversed(blocks):
                       if input_apk_url in b or input_apk_url.split("/")[-1] in b:
-                          m_cands = re.findall(r'href="(https?://[a-zA-Z0-9_.-]*(?:qq\.com|myapp\.com)[^"]+\.apk[^"]*)"', b)
-                          if m_cands:
-                              input_apk_url = m_cands[0]
-                              print(f"[直链纠偏] 成功替换为官方直链: {input_apk_url}")
+                          m_cands = re.findall(r'<a[^>]*href="(https?://[a-zA-Z0-9_.-]*(?:qq\.com|myapp\.com)[^"]+\.apk[^"]*)"[^>]*>(.*?)</a>', b, re.DOTALL)
+                          for h, raw_txt in m_cands:
+                              txt = re.sub(r"<[^>]+>|[\u200b-\u200f\u202a-\u202e\ufeff]+", "", raw_txt).strip()
+                              if txt:
+                                  input_apk_url = h
+                                  print(f"[直链纠偏] 成功替换为官方直链: {input_apk_url}")
+                                  break
+                          if "t.me/" not in input_apk_url:
                               break
               except Exception as e:
                   print(f"[直链纠偏异常] {e}")
@@ -233,7 +237,6 @@ jobs:
           [ -z "${{ env.TARGET_DIR }}" ] && SWAP_PATH="/swapfile"
 
           AVAIL_GB=$(( ${{ env.BEST_AVAIL_KB }} / 1024 / 1024 ))
-          # 保留 16GB 物理磁盘作为基本写盘安全垫，其余尽可能全部拉满 Swap，最高到 64GB
           CALC_SWAP=$(( AVAIL_GB - 16 ))
           if [ "$CALC_SWAP" -gt 64 ]; then
             ALLOC_SWAP=64
@@ -476,14 +479,17 @@ jobs:
         if: steps.check_update.outputs.has_update == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CURRENT_TAG: v${{ steps.check_update.outputs.version_short }}
+          RAW_VERSION_SHORT: ${{ steps.check_update.outputs.version_short }}
           IS_BETA: ${{ steps.check_update.outputs.is_beta }}
         run: |
           cd workspace
 
+          PURE_VER=$(echo "$RAW_VERSION_SHORT" | sed -E 's/[-_ ]*[Bb][Ee][Tt][Aa]$//')
           if [ "$IS_BETA" = "true" ]; then
+            CURRENT_TAG="v${PURE_VER}-Beta"
             echo "当前版本为 Beta 测试版，优先寻找最新正式版作为基准..."
           else
+            CURRENT_TAG="v${PURE_VER}"
             echo "当前版本为正式版，寻找上一正式版作为基准..."
           fi
 
@@ -671,10 +677,14 @@ jobs:
                   return True
               return False
 
+          def is_short_obf_desc(desc):
+              simple = desc.rsplit("/", 1)[-1].rstrip(";").split("$")[0]
+              return len(simple) <= 2
+
           mod_pairs = []          # (lhs_desc, rhs_desc, meta_dict)
           renamed_unchanged = []  # (lhs_desc, rhs_desc, kind)
-          removed_list = []
-          added_list = []
+          removed_by_desc = {}
+          added_by_desc = {}
           skipped_low_conf = 0
           skipped_noise = 0
           unparsed = 0
@@ -702,18 +712,44 @@ jobs:
                       mod_pairs.append((lhs, rhs, item))
               elif kind == "removed":
                   if lhs:
-                      removed_list.append(lhs)
+                      removed_by_desc.setdefault(lhs, item)
               elif kind == "added":
                   if rhs:
-                      added_list.append(rhs)
+                      added_by_desc.setdefault(rhs, item)
               else:
                   if lhs and rhs and lhs != rhs:
                       renamed_unchanged.append((lhs, rhs, kind))
 
+          # 捞回同时出现在 removed 与 added 中的非短混淆同名类（多因大改跌破阈值或兄弟类抢位）
+          both_descs = sorted(set(removed_by_desc) & set(added_by_desc))
+          repaired_descs = []
+          obf_collisions = []
+          for d in both_descs:
+              if is_short_obf_desc(d):
+                  obf_collisions.append(d)
+              else:
+                  repaired_descs.append(d)
+                  old_item = removed_by_desc.pop(d)
+                  new_item = added_by_desc.pop(d)
+                  mod_pairs.append((
+                      d, d,
+                      {
+                          "source": "same_name_recovered",
+                          "magnitude": f"{old_item.get('magnitude', '')}->{new_item.get('magnitude', '')}",
+                          "match_distance": "",
+                          "anchored": "",
+                          "confidence": "recovered",
+                      },
+                  ))
+
+          removed_list = sorted(removed_by_desc.keys())
+          added_list = sorted(added_by_desc.keys())
+
           print(
-              f"过滤后 -> 语义修改: {len(mod_pairs)} | 删除: {len(removed_list)} | 新增: {len(added_list)} "
-              f"| 仅改名未改逻辑: {len(renamed_unchanged)} | 跳过低置信度: {skipped_low_conf} "
-              f"| 跳过三方/合成类: {skipped_noise} | 无法解析: {unparsed}"
+              f"过滤后 -> 语义修改: {len(mod_pairs)} (含同名捞回 {len(repaired_descs)}) | "
+              f"删除: {len(removed_list)} | 新增: {len(added_list)} | "
+              f"短混淆同名碰撞: {len(obf_collisions)} | 仅改名未改逻辑: {len(renamed_unchanged)} | "
+              f"跳过低置信度: {skipped_low_conf} | 跳过三方/合成类: {skipped_noise} | 无法解析: {unparsed}"
           )
 
           out_root = Path("diff_output")
@@ -721,10 +757,13 @@ jobs:
           mod_dir.mkdir(parents=True, exist_ok=True)
 
           (out_root / "removed_classes.txt").write_text(
-              "\n".join(sorted(removed_list)) + ("\n" if removed_list else ""), encoding="utf-8"
+              "\n".join(removed_list) + ("\n" if removed_list else ""), encoding="utf-8"
           )
           (out_root / "added_classes.txt").write_text(
-              "\n".join(sorted(added_list)) + ("\n" if added_list else ""), encoding="utf-8"
+              "\n".join(added_list) + ("\n" if added_list else ""), encoding="utf-8"
+          )
+          (out_root / "same_name_collision_obfuscated.txt").write_text(
+              "\n".join(obf_collisions) + ("\n" if obf_collisions else ""), encoding="utf-8"
           )
           (out_root / "renamed_unchanged.tsv").write_text(
               "\n".join(f"{l}\t{r}\t{k}" for l, r, k in renamed_unchanged)
@@ -737,11 +776,12 @@ jobs:
               encoding="utf-8",
           )
           (out_root / "modified_all_index.tsv").write_text(
-              "\n".join(
-                  f"{l}\t{r}\t{m.get('similarity', '')}\t{m.get('confidence', '')}"
+              "lhs\trhs\tmagnitude\tmatch_distance\tanchored\tconfidence\tsource\n"
+              + "".join(
+                  f"{l}\t{r}\t{m.get('magnitude', '')}\t{m.get('match_distance', '')}\t"
+                  f"{m.get('anchored', '')}\t{m.get('confidence', '')}\t{m.get('source', 'twinflame')}\n"
                   for l, r, m in mod_pairs
-              )
-              + ("\n" if mod_pairs else ""),
+              ),
               encoding="utf-8",
           )
 
@@ -791,7 +831,7 @@ jobs:
 
           baksmali_bin = os.environ["BAKSMALI_BIN"]
           threads = str(os.cpu_count() or 4)
-          MAX_BATCH_BYTES = 64000  # 远低于 Linux 单参数 128KB 上限
+          MAX_BATCH_BYTES = 64000
 
           def make_batches(cls_list):
               batches = []
@@ -868,7 +908,7 @@ jobs:
               return Path(base) / (desc[1:-1] + ".smali")
 
           diff_written = 0
-          for lhs, rhs, _ in target_mod_pairs:
+          for lhs, rhs, meta in target_mod_pairs:
               old_p = desc_to_smali_path("old_smali", lhs)
               new_p = desc_to_smali_path("new_smali", rhs)
               if not old_p.exists() or not new_p.exists():
@@ -885,7 +925,12 @@ jobs:
               )
               if not diff_lines:
                   continue
-              prefix = "RENAMED_" if lhs != rhs else ""
+              if meta.get("source") == "same_name_recovered":
+                  prefix = "RECOVERED_"
+              elif lhs != rhs:
+                  prefix = "RENAMED_"
+              else:
+                  prefix = ""
               safe = prefix + rhs[1:-1].replace("/", ".")
               if len(safe.encode("utf-8")) > 235:
                   safe = safe[:180] + "_" + hashlib.sha1(rhs.encode("utf-8")).hexdigest()[:12]
@@ -894,6 +939,8 @@ jobs:
 
           stats = {
               "semantic_modified_total": len(mod_pairs),
+              "repaired_same_name": len(repaired_descs),
+              "obfuscated_same_name_collisions": len(obf_collisions),
               "smali_diff_written": diff_written,
               "removed": len(removed_list),
               "added": len(added_list),
@@ -932,7 +979,8 @@ jobs:
               "",
               "### Twinflame DEX 语义精准 Diff 变更汇总",
               f"- 对比基准版本: `{prev_tag}`",
-              f"- 语义修改类 (Modified): `{stats['semantic_modified_total']}` 个（产出 Smali Diff: `{stats['smali_diff_written']}` 份）",
+              f"- 语义修改类 (Modified): `{stats['semantic_modified_total']}` 个（含同名捞回 `{stats['repaired_same_name']}` 个，产出 Smali Diff: `{stats['smali_diff_written']}` 份）",
+              f"- 短混淆同名碰撞（未强行合并）: `{stats['obfuscated_same_name_collisions']}` 个（清单见 `same_name_collision_obfuscated.txt`）",
               f"- 仅改名未改逻辑 (Renamed-Unchanged): `{stats['renamed_unchanged']}` 个",
               f"- 移除类 (Removed): `{stats['removed']}` 个（清单见 `removed_classes.txt`）",
               f"- 新增类 (Added): `{stats['added']}` 个（清单见 `added_classes.txt`）",
@@ -1043,7 +1091,7 @@ jobs:
           rm -rf new_dex target.apk
 
       # ==========================================
-      # 14. 创建 GitHub Release
+      # 14. 创建 GitHub Release（统一 Beta Tag 命名）
       # ==========================================
       - name: Create GitHub Release
         if: steps.check_update.outputs.has_update == 'true'
@@ -1056,15 +1104,19 @@ jobs:
         run: |
           cd workspace
 
-          RELEASE_TITLE="QQ Android v${VERSION_SHORT}"
-          EXTRA_FLAGS=""
-          BETA_NOTE=""
-
+          PURE_VER=$(echo "$VERSION_SHORT" | sed -E 's/[-_ ]*[Bb][Ee][Tt][Aa]$//')
           if [ "$IS_BETA" = "true" ]; then
-            RELEASE_TITLE="QQ Android v${VERSION_SHORT} [Beta]"
+            TAG_NAME="v${PURE_VER}-Beta"
+            RELEASE_TITLE="QQ Android v${PURE_VER} [Beta]"
             EXTRA_FLAGS="--prerelease"
             BETA_NOTE="> 当前版本被标记为 #Beta 测试版"
+          else
+            TAG_NAME="v${PURE_VER}"
+            RELEASE_TITLE="QQ Android v${PURE_VER}"
+            EXTRA_FLAGS=""
+            BETA_NOTE=""
           fi
+          DISPLAY_VER="${TAG_NAME#v}"
 
           ASSETS="java_output.zip dex_archive.zip"
           [ -f "dex_fingerprint.tfr" ] && ASSETS="${ASSETS} dex_fingerprint.tfr"
@@ -1079,7 +1131,7 @@ jobs:
             fi
             echo "### QQ Android 自动分析产物说明"
             echo ""
-            echo "- 应用版本: \`${VERSION_SHORT}\`"
+            echo "- 应用版本: \`${DISPLAY_VER}\`"
             echo "- 安装包文件名: \`${VERSION_FULL}.apk\`"
             echo "- 测试版状态: \`${IS_BETA}\`"
             echo "- 官方下载直链: [点击从腾讯官方下载](${APK_URL})"
@@ -1094,12 +1146,12 @@ jobs:
             fi
           } > release_notes.md
 
-          echo "发布 Release: ${RELEASE_TITLE}"
-          if gh release view "v${VERSION_SHORT}" >/dev/null 2>&1; then
-            echo "Release v${VERSION_SHORT} 已存在，覆盖上传资产..."
-            gh release upload "v${VERSION_SHORT}" ${ASSETS} --clobber
+          echo "发布 Release: ${RELEASE_TITLE} (${TAG_NAME})"
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            echo "Release ${TAG_NAME} 已存在，覆盖上传资产..."
+            gh release upload "${TAG_NAME}" ${ASSETS} --clobber
           else
-            gh release create "v${VERSION_SHORT}" ${ASSETS} \
+            gh release create "${TAG_NAME}" ${ASSETS} \
               --title "${RELEASE_TITLE}" \
               ${EXTRA_FLAGS} \
               --notes-file release_notes.md
