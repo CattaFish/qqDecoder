@@ -8158,5 +8158,27 @@
       "channel": "豌豆荚",
       "is_beta": false
     }
+  ],
+  "537413092": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-23",
+      "source_url": "https://pfga0.market.xiaomi.com/download/AppStore/03457be492f1e4c579aa819f2b024aa55b070102a",
+      "channel": "小米",
+      "is_beta": false
+    }
+  ],
+  "537413131": [
+    {
+      "version": "9.5.0.44475",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-23",
+      "source_url": "https://pfga0.market.xiaomi.com/download/AppStore/03457be492f1e4c579aa819f2b024aa55b070102a",
+      "channel": "小米",
+      "is_beta": false
+    }
   ]
 }

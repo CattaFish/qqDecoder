@@ -83,6 +83,14 @@
       "应用汇"
     ]
   },
+  "537413126": {
+    "summary": "QQ(Pad) 9.5.0.44475",
+    "platform": "Android",
+    "version": "9.5.0.44475",
+    "arch": "Pad",
+    "date": "2026-12-18",
+    "channel": "官方"
+  },
   "537413098": {
     "summary": "QQ 9.5.0.44475",
     "platform": "Android",
@@ -148,6 +156,14 @@
       "三星",
       "应用汇"
     ]
+  },
+  "537413087": {
+    "summary": "QQ 9.5.0.44475",
+    "platform": "Android",
+    "version": "9.5.0.44475",
+    "arch": "Phone",
+    "date": "2026-12-18",
+    "channel": "官方"
   },
   "537412636": {
     "summary": "QQ(Pad) 9.5.0.44370-Beta",
