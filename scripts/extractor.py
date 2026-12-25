@@ -5,6 +5,7 @@ import re
 import shutil
 import struct
 import subprocess
+import urllib.parse
 from pathlib import Path
 
 SINGLE_DOWNLOAD_TIMEOUT = 600
@@ -36,36 +37,38 @@ def validate_date_str(date_str):
 
 def download_target_file(url, target_dir):
     try:
-        clean_path = url.split("?")[0]
-        fname = clean_path.split("/")[-1]
+        parsed = urllib.parse.urlsplit(url)
+        host = (parsed.hostname or "").lower()
+        path_low = parsed.path.lower()
+        fname = parsed.path.split("/")[-1]
 
-        if "armconverter.com" in url or "appstore" in url.lower() or ".ipa" in clean_path.lower():
-            fname = f"{fname}.ipa" if not fname.endswith(".ipa") else fname
-        elif not fname or not ("." in fname):
+        if host.endswith("armconverter.com") or host.endswith("itunes.apple.com") or path_low.endswith(".ipa"):
+            fname = f"{fname}.ipa" if fname and not fname.lower().endswith(".ipa") else (fname or "target_package.ipa")
+        elif not fname or "." not in fname:
             fname = "target_package.apk"
 
         out_file = target_dir / fname
 
         referer = "https://wap.pp.cn/"
-        if "vivo.com" in url:
+        if host.endswith(("vivo.com.cn", "vivo.com")):
             referer = "https://appstore.vivo.com.cn/"
-        elif "qq.com" in url or "myapp.com" in url or "gtimg.cn" in url:
+        elif host.endswith(("qq.com", "myapp.com", "gtimg.cn", "gtimg.com")):
             referer = "https://im.qq.com/"
-        elif "dbankcloud.com" in url or "huawei.com" in url:
+        elif host.endswith(("dbankcloud.com", "huawei.com")):
             referer = "https://appgallery.huawei.com/"
-        elif "heytap" in url or "oppo.com" in url:
+        elif host.endswith(("heytapdownload.com", "heytapmobi.com", "oppomobile.com", "oppo.com")):
             referer = "https://store.oppomobile.com/"
-        elif "market.xiaomi.com" in url or "mi.com" in url:
+        elif host.endswith(("market.xiaomi.com", "mi.com")):
             referer = "https://app.mi.com/"
-        elif "hihonor" in url or "honor" in url:
+        elif host.endswith(("hihonorcdn.com", "hihonorcloud.com", "hihonor.com")):
             referer = "https://appmarket.hihonor.com/"
-        elif "samsung" in url or "galaxyappstore.com" in url:
+        elif host.endswith(("galaxyappstore.com", "samsungapps.com")) or "samsung" in host:
             referer = "https://galaxyappstore.com/"
-        elif "appchina" in url or "yingyonghui" in url:
+        elif host.endswith(("appchina.com", "yingyonghui.com")):
             referer = "https://m.appchina.com/"
-        elif "baidu.com" in url:
+        elif host.endswith("baidu.com"):
             referer = "https://mobile.baidu.com/"
-        elif "armconverter.com" in url:
+        elif host.endswith("armconverter.com"):
             referer = "https://armconverter.com/decryptedappstore"
 
         cmd = [
@@ -138,7 +141,7 @@ def extract_ios_subids_from_macho(macho_path: Path):
         if cmd == 0x19:
             nsects = struct.unpack("<I", data[pos + 64 : pos + 68])[0]
             sec_pos = pos + 72
-            for s in range(nsects):
+            for _ in range(nsects):
                 if sec_pos + 80 > len(data):
                     break
                 s_name = data[sec_pos : sec_pos + 16].rstrip(b"\x00").decode("latin1")
@@ -236,26 +239,32 @@ def extract_subids_and_version(
             for idx, line in enumerate(lines):
                 if "versionName" in line and not base_vname:
                     m_vn = re.search(r'android:versionName[^=]*="([^"]+)"', line)
-                    if m_vn: base_vname = m_vn.group(1).strip()
+                    if m_vn:
+                        base_vname = m_vn.group(1).strip()
                 if "AppSetting_params" in line and not subid_phone:
                     if "AppSetting_params_pad" not in line:
                         ctx = "\n".join(lines[max(0, idx - 1) : min(len(lines), idx + 3)])
                         m_sub = re.search(r"([0-9]{9})#", ctx)
-                        if m_sub: subid_phone = m_sub.group(1)
+                        if m_sub:
+                            subid_phone = m_sub.group(1)
                 if "AppSetting_params_pad" in line and not subid_pad:
                     ctx = "\n".join(lines[max(0, idx - 1) : min(len(lines), idx + 3)])
                     m_sub = re.search(r"([0-9]{9})#", ctx)
-                    if m_sub: subid_pad = m_sub.group(1)
+                    if m_sub:
+                        subid_pad = m_sub.group(1)
                 if "ANDROID_QQ_BUILD_NO" in line and not build_no:
                     ctx = "\n".join(lines[max(0, idx - 1) : min(len(lines), idx + 3)])
                     m_hex = re.search(r"\(type 0x10\)0x([0-9a-fA-F]+)", ctx)
-                    if m_hex: build_no = str(int(m_hex.group(1), 16))
+                    if m_hex:
+                        build_no = str(int(m_hex.group(1), 16))
                     if not build_no:
                         m_dec = re.search(r"\(type 0x10\)([0-9]+)", ctx)
-                        if m_dec: build_no = m_dec.group(1)
+                        if m_dec:
+                            build_no = m_dec.group(1)
                     if not build_no:
                         m_str = re.search(r'(?:Raw:\s*"|=")([0-9]+)"', ctx) or re.search(r'"([0-9]+)"', ctx)
-                        if m_str: build_no = m_str.group(1)
+                        if m_str:
+                            build_no = m_str.group(1)
 
         raw_v = base_vname or fallback_ver
         raw_v_clean = raw_v.replace("-Beta", "").strip()
@@ -339,7 +348,6 @@ def extract_subids_and_version(
             if subid:
                 path_str = str(node).lower()
 
-                # 精确平台判定
                 if ".app" in path_str or "macos" in path_str or fname_str.endswith(".dmg") or fname_str.endswith(".pkg"):
                     plat = "macOS"
                 elif "opt" in path_str or "linux" in path_str or any(fname_str.endswith(ext) for ext in [".deb", ".rpm", ".appimage"]):
