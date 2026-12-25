@@ -132,10 +132,10 @@ jobs:
               direct_url = None
               cand_hrefs = re.findall(r'<a[^>]*href="(https?://[^"]+\.apk[^"]*)"[^>]*>(.*?)</a>', msg, re.DOTALL)
               for h, raw_txt in cand_hrefs:
-                   txt = re.sub(r"<[^>]+>|[\u200b-\u200f\u202a-\u202e\ufeff]+", "", raw_txt).strip()
-                   if txt and "t.me/" not in h and any(k in h for k in ["qq.com", "myapp.com"]):
-                   direct_url = h
-                   break
+                  txt = re.sub(r"<[^>]+>|[\u200b-\u200f\u202a-\u202e\ufeff]+", "", raw_txt).strip()
+                  if txt and "t.me/" not in h and any(k in h for k in ["qq.com", "myapp.com"]):
+                      direct_url = h
+                      break
 
               if not direct_url:
                   urls = re.findall(r'https?://[a-zA-Z0-9_.-]*(?:qq\.com|myapp\.com)[^"\';\s<>]+\.apk[^"\';\s<>]*', msg)
