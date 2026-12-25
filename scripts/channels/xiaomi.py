@@ -25,6 +25,7 @@ SIGNED_KEYS = {
     "targetVersionCode", "type", "update", "versionCode", "webResVersion", "zoneSuffix",
 }
 
+
 def xiaomi_base64(raw_bytes: bytes) -> str:
     out = []
     i, length = 0, len(raw_bytes)
@@ -44,8 +45,9 @@ def xiaomi_base64(raw_bytes: bytes) -> str:
         b1, b2 = raw_bytes[i], raw_bytes[i + 1]
         out.append(TABLE[(b1 >> 2) & 0x3F])
         out.append(TABLE[((b1 << 4) | (b2 >> 4)) & 0x3F])
-        out.append(TABLE[((b2 << 2) | (b3 >> 6)) & 0x3F])
+        out.append(TABLE[(b2 << 2) & 0x3F])
     return "".join(out)
+
 
 def xiaomi_arrange_exact(decoded_url: str, nonce: str) -> str:
     query_start = decoded_url.find("?")
@@ -57,10 +59,15 @@ def xiaomi_arrange_exact(decoded_url: str, nonce: str) -> str:
         if ch == "/" and reversing_host:
             slash_count += 1
             if slash_count == 3:
-                builder.append("\n"); builder.append(ch); reversing_host = False
-            else: builder.insert(0, ch)
-        elif reversing_host: builder.insert(0, ch)
-        else: builder.append(ch)
+                builder.append("\n")
+                builder.append(ch)
+                reversing_host = False
+            else:
+                builder.insert(0, ch)
+        elif reversing_host:
+            builder.insert(0, ch)
+        else:
+            builder.append(ch)
     builder.append("\n")
 
     params = [p for p in query.split("&") if p and not p.startswith(("_n=", "_s=", "_v="))]
@@ -71,25 +78,30 @@ def xiaomi_arrange_exact(decoded_url: str, nonce: str) -> str:
         k = p.split("=")[0]
         if k in SIGNED_KEYS:
             plist.append(k)
-            if idx != len(params) - 1: plist.append(";")
-    params.append(f"_p=" + "".join(plist))
+            if idx != len(params) - 1:
+                plist.append(";")
+    params.append("_p=" + "".join(plist))
     params.sort(key=lambda a: a.lower())
 
     for idx, param in enumerate(params):
         k = param.split("=")[0]
         signed = k in SIGNED_KEYS if "=" in param else True
         if not signed:
-            if idx == len(params) - 1 and builder and builder[-1] == "=": builder.pop()
+            if idx == len(params) - 1 and builder and builder[-1] == "=":
+                builder.pop()
             continue
         segs = param.split("=")
         builder.append(segs[0])
         for s in segs[1:]:
-            builder.append("&"); builder.append(s[::-1])
-        if idx != len(params) - 1: builder.append("=")
+            builder.append("&")
+            builder.append(s[::-1])
+        if idx != len(params) - 1:
+            builder.append("=")
 
     full_str = "".join(builder)
     lf = full_str.find("\n")
     return full_str[lf + 1:]
+
 
 def xiaomi_sign_url(base_url: str) -> str:
     ts = int(time.time() * 1000)
@@ -99,6 +111,7 @@ def xiaomi_sign_url(base_url: str) -> str:
     digest = hmac.new((SALT + nonce).encode("utf-8"), arranged.encode("utf-8"), algo).digest()
     sep = "&" if "?" in base_url else "?"
     return f"{base_url}{sep}_n={urllib.parse.quote(nonce)}&_s={urllib.parse.quote(xiaomi_base64(digest))}&_v=1"
+
 
 def xiaomi_sign_form_fields(url: str, fields: dict) -> dict:
     ts = int(time.time() * 1000)
@@ -113,6 +126,7 @@ def xiaomi_sign_form_fields(url: str, fields: dict) -> dict:
     res["_s"] = xiaomi_base64(digest)
     res["_v"] = "1"
     return res
+
 
 def get_xiaomi_info():
     """获取小米应用商店 QQ 的版本信息与下载直链 (APM 原生私有协议)"""
@@ -130,28 +144,31 @@ def get_xiaomi_info():
             "downloadRestrictionMode": "0", "invalidSystemPackageHash": "null",
             "privacyCompliance": "true", "rankTypeV2": "true", "session_id": f"{inst_id}{now_ts}",
             "showUnfitnessApp": "true", "splits": "0", "packageName": "com.tencent.mobileqq",
-            "versionCode": "0", "oldApkHash": "0", "installedByMarket": "1", "ref": "update"
+            "versionCode": "0", "oldApkHash": "0", "installedByMarket": "1", "ref": "update",
         }
         signed_fields = xiaomi_sign_form_fields(update_url, fields)
         post_headers = {
             "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 16; 2509FPN0BC Build/BP2A.250605.031.A3)",
-            "Content-Type": "application/x-www-form-urlencoded"
+            "Content-Type": "application/x-www-form-urlencoded",
         }
         r = requests.post(update_url, data=signed_fields, headers=post_headers, timeout=15)
         if r.status_code != 200:
-            print(f"[小米监控] 更新接口请求失败: HTTP {r.status_code}")
+            print(f"[小米监控] 更新接口请求失败: HTTP {r.status_code} | {r.text[:200]}")
             return None
 
         res_json = r.json()
         apps = res_json.get("listApp") or res_json.get("miuiApp") or []
         if not apps:
-            print("[小米监控] 未能获取到匹配的应用列表")
+            print(f"[小米监控] 未能获取到匹配的应用列表: {str(res_json)[:200]}")
             return None
 
         target = apps[0]
         version_name = str(target.get("versionName", "")).strip()
         app_id = str(target.get("appId") or target.get("id") or "1359")
-        raw_update_time = target.get("updateTime") or target.get("createTime") or 0
+        try:
+            raw_update_time = int(target.get("updateTime") or target.get("createTime") or 0)
+        except (TypeError, ValueError):
+            raw_update_time = 0
 
         date_str = None
         if raw_update_time > 0:
@@ -164,15 +181,16 @@ def get_xiaomi_info():
             print("[小米监控] 未能获取到有效版本号")
             return None
 
-        time.sleep(1.0) # 冷却避频控
+        time.sleep(1.0)  # 冷却避频控
 
         get_headers = {
             "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 16; 2509FPN0BC Build/BP2A.250605.031.A3)",
-            "Accept": "application/json"
+            "Accept": "application/json",
         }
 
         download_url = None
-        for retry in range(2):
+        last_err = ""
+        for _ in range(2):
             cur_inst = f"a1b2c3d4-e5f6-7890-abcd-{random.randint(100000000000, 999999999999)}"
             dl_params = {
                 "appId": app_id, "pName": "com.tencent.mobileqq", "packageName": "com.tencent.mobileqq",
@@ -187,8 +205,9 @@ def get_xiaomi_info():
             if r_dl.status_code == 200:
                 dl_json = r_dl.json()
                 if "asscMsg" not in dl_json:
-                    hosts = dl_json.get("hosts") or [dl_json.get("host")]
-                    host = hosts[0] if hosts and hosts[0] else ""
+                    raw_hosts = dl_json.get("hosts")
+                    hosts = raw_hosts if raw_hosts else ([dl_json.get("host")] if dl_json.get("host") else [])
+                    host = str(hosts[0]) if hosts and hosts[0] else ""
                     apks = dl_json.get("apks") or []
                     for apk in apks:
                         apk_path = apk.get("url")
@@ -196,11 +215,17 @@ def get_xiaomi_info():
                             download_url = urllib.parse.urljoin(host, apk_path)
                             if apk.get("type") in ("standalone", "base"):
                                 break
-                    if download_url: break
+                    if download_url:
+                        break
+                    last_err = f"响应无可用 apks: {str(dl_json)[:150]}"
+                else:
+                    last_err = f"asscMsg={dl_json.get('asscMsg')}"
+            else:
+                last_err = f"HTTP {r_dl.status_code}"
             time.sleep(1.5)
 
         if not download_url:
-            print("[小米监控] 下载接口触发临时频控保护，本次暂缓")
+            print(f"[小米监控] 下载接口未返回直链 ({last_err})，本次暂缓")
             return None
 
         return {
