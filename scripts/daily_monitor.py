@@ -258,6 +258,7 @@ def get_platform_watermarks(plat: str, subid_map: dict) -> tuple[str, str, str, 
             strip_beta_tag(db_highest_ver) == strip_beta_tag(rec_ver)
             and re.search(r"beta", db_highest_ver, re.IGNORECASE)
             and not re.search(r"beta", rec_ver, re.IGNORECASE)
+            and (not stable_ver or strip_beta_tag(stable_ver) != strip_beta_tag(rec_ver))
         ):
             rec_ver = db_highest_ver
             need_sync = True
@@ -397,7 +398,7 @@ def main():
             pending_tasks.append(t)
             seen_urls.add(cur_url)
 
-    # 2. 十大渠道应用市场比对
+    # 2. 十一大渠道应用市场比对
     for name, fetch_func, ver_file in MARKET_CHANNELS:
         recorded_ver = ""
         recorded_url = ""
@@ -536,11 +537,16 @@ def main():
 
         proc = download_target_file(t["url"], TEMP_DL)
         if proc is None or proc.returncode != 0:
-            print("[跳过] 下载失败")
+            err_msg = (proc.stderr or "").strip()[:300] if proc else "超时或启动异常"
+            rc = proc.returncode if proc else "N/A"
+            print(f"[跳过] 下载失败 (rc={rc}): {err_msg}")
+            shutil.rmtree(TEMP_DL, ignore_errors=True)
             continue
 
         dl_files = [f for f in TEMP_DL.rglob("*") if f.is_file() and not f.name.endswith(".tdl")]
         if not dl_files:
+            print("[跳过] 下载未产出有效文件")
+            shutil.rmtree(TEMP_DL, ignore_errors=True)
             continue
 
         downloaded_file = dl_files[0]
@@ -646,6 +652,11 @@ def main():
 
     if not has_subid_extracted:
         print("[状态] 本批次无有效新 SubID，取消落盘。")
+        if github_output:
+            with open(github_output, "a", encoding="utf-8") as f:
+                has_any_change = "true" if (has_synced_watermark or purged_count > 0) else "false"
+                f.write(f"has_changes={has_any_change}\n")
+                f.write("has_new_version=false\ntrigger_decompile=false\n")
         return
 
     save_database_and_runtime(subid_map)
