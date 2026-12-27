@@ -1,2 +1,2 @@
-9.9.38.55723
-https://qqdl.gtimg.cn/qqfile/QQNT/9.9.38/beta/fe006b1e/QQ9.9.38.55723_arm64.exe
+9.9.39.56063
+https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/39b856d7/QQ9.9.39.56063_arm64.exe

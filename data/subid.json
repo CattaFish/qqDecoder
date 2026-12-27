@@ -17,6 +17,37 @@
     "date": "2026-12-24",
     "channel": "官方"
   },
+  "537414130": {
+    "summary": "QQ(Mac) 7.0.7.56063",
+    "platform": "macOS",
+    "version": "7.0.7.56063",
+    "date": "2026-12-26",
+    "channel": "官方"
+  },
+  "537414118": {
+    "summary": "QQ(Win-Arm) 9.9.39.56063",
+    "platform": "Windows",
+    "version": "9.9.39.56063",
+    "arch": "Arm",
+    "date": "2026-12-26",
+    "channel": "官方"
+  },
+  "537414106": {
+    "summary": "QQ(Win-X64) 9.9.39.56063",
+    "platform": "Windows",
+    "version": "9.9.39.56063",
+    "arch": "X64",
+    "date": "2026-12-26",
+    "channel": "官方"
+  },
+  "537414105": {
+    "summary": "QQ(Win-X86) 9.9.39.56063",
+    "platform": "Windows",
+    "version": "9.9.39.56063",
+    "arch": "X86",
+    "date": "2026-12-26",
+    "channel": "官方"
+  },
   "537413137": {
     "summary": "QQ(Pad) 9.5.0.44475",
     "platform": "Android",
