@@ -8224,5 +8224,49 @@
       "channel": "百度",
       "is_beta": false
     }
+  ],
+  "537414105": [
+    {
+      "version": "9.9.39.56063",
+      "platform": "Windows",
+      "arch": "X86",
+      "date": "2026-12-26",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/575bd5fa/QQ9.9.39.56063_x86.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537414106": [
+    {
+      "version": "9.9.39.56063",
+      "platform": "Windows",
+      "arch": "X64",
+      "date": "2026-12-26",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/575bd5fa/QQ9.9.39.56063_x64.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537414118": [
+    {
+      "version": "9.9.39.56063",
+      "platform": "Windows",
+      "arch": "Arm",
+      "date": "2026-12-26",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/39b856d7/QQ9.9.39.56063_arm64.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537414130": [
+    {
+      "version": "7.0.7.56063",
+      "platform": "macOS",
+      "arch": "Universal",
+      "date": "2026-12-26",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/2fc6a730/QQ_v7.0.7.56063.dmg",
+      "channel": "官方",
+      "is_beta": false
+    }
   ]
 }
