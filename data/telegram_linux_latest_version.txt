@@ -1,2 +1,2 @@
 3.2.38.56224
-https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/0e69ce66/linuxqq_3.2.38-56224_loongarch64.deb
+https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/0e69ce66/linuxqq_3.2.38-56224_arm64.deb

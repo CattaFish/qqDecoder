@@ -8418,5 +8418,16 @@
       "channel": "OPPO",
       "is_beta": false
     }
+  ],
+  "537414296": [
+    {
+      "version": "3.2.38.56224",
+      "platform": "Linux",
+      "arch": "Arm",
+      "date": "2026-12-29",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/0e69ce66/linuxqq_3.2.38-56224_arm64.deb",
+      "channel": "官方",
+      "is_beta": false
+    }
   ]
 }

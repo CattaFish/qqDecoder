@@ -89,6 +89,14 @@
     "date": "2026-12-29",
     "channel": "官方"
   },
+  "537414296": {
+    "summary": "QQ(Linux-Arm) 3.2.38.56224",
+    "platform": "Linux",
+    "version": "3.2.38.56224",
+    "arch": "Arm",
+    "date": "2026-12-29",
+    "channel": "官方"
+  },
   "537414295": {
     "summary": "QQ(Linux-X64) 3.2.38.56224",
     "platform": "Linux",

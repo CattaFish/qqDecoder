@@ -8268,5 +8268,155 @@
       "channel": "官方",
       "is_beta": false
     }
+  ],
+  "537415742": [
+    {
+      "version": "9.5.5.44900",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-29",
+      "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/9.5.5.44900_5afdd862db15dda8.apk",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537415781": [
+    {
+      "version": "9.5.5.44900",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-29",
+      "source_url": "https://downv6.qq.com/qqweb/QQ_1/android_apk/9.5.5.44900_5afdd862db15dda8.apk",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537414258": [
+    {
+      "version": "9.9.39.56224",
+      "platform": "Windows",
+      "arch": "X86",
+      "date": "2026-12-29",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/2bac36b0/QQ9.9.39.56224_x86.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537414259": [
+    {
+      "version": "9.9.39.56224",
+      "platform": "Windows",
+      "arch": "X64",
+      "date": "2026-12-29",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/2bac36b0/QQ9.9.39.56224_x64.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537414271": [
+    {
+      "version": "9.9.39.56224",
+      "platform": "Windows",
+      "arch": "Arm",
+      "date": "2026-12-29",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/fe7ad6d5/QQ9.9.39.56224_arm64.exe",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537414283": [
+    {
+      "version": "7.0.7.56224",
+      "platform": "macOS",
+      "arch": "Universal",
+      "date": "2026-12-29",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/1b2a616b/QQ_v7.0.7.56224.dmg",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537414295": [
+    {
+      "version": "3.2.38.56224",
+      "platform": "Linux",
+      "arch": "X64",
+      "date": "2026-12-29",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/0e69ce66/linuxqq_3.2.38-56224_amd64.deb",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537414297": [
+    {
+      "version": "3.2.38.56224",
+      "platform": "Linux",
+      "arch": "LoongArch",
+      "date": "2026-12-29",
+      "source_url": "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/0e69ce66/linuxqq_3.2.38-56224_loongarch64.deb",
+      "channel": "官方",
+      "is_beta": false
+    }
+  ],
+  "537415743": [
+    {
+      "version": "9.5.5.44900",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-29",
+      "source_url": "http://imtt.dd.qq.com/sjy.00022/sjy.00004/16891/apk/04B0A4FC3D4DDF790C6BD9A98B80583A.apk?fsname=com.tencent.mobileqq_9.5.5.apk",
+      "channel": "应用宝",
+      "is_beta": false
+    },
+    {
+      "version": "9.5.5.44900",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-30",
+      "source_url": "https://imtt.dd.qq.com/sjy.20011/sjy.00004/70F9FEB84B66FE6D/16891/apk/04B0A4FC3D4DDF790C6BD9A98B80583A.apk?fsname=com.tencent.mobileqq_9.5.5.apk&csr=f760",
+      "channel": "三星",
+      "is_beta": false
+    }
+  ],
+  "537415782": [
+    {
+      "version": "9.5.5.44900",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-29",
+      "source_url": "http://imtt.dd.qq.com/sjy.00022/sjy.00004/16891/apk/04B0A4FC3D4DDF790C6BD9A98B80583A.apk?fsname=com.tencent.mobileqq_9.5.5.apk",
+      "channel": "应用宝",
+      "is_beta": false
+    },
+    {
+      "version": "9.5.5.44900",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-30",
+      "source_url": "https://imtt.dd.qq.com/sjy.20011/sjy.00004/70F9FEB84B66FE6D/16891/apk/04B0A4FC3D4DDF790C6BD9A98B80583A.apk?fsname=com.tencent.mobileqq_9.5.5.apk&csr=f760",
+      "channel": "三星",
+      "is_beta": false
+    }
+  ],
+  "537415748": [
+    {
+      "version": "9.5.5.44900",
+      "platform": "Android",
+      "arch": "Phone",
+      "date": "2026-12-30",
+      "source_url": "https://storedl3.heytapdownload.com/apk/202612/29/55885857bf480396812aad72d7ce88f4.apk?sign=e282ad014caa0f696e658c3e6946f568&t=6B348AE0&m=be7478eceb1afb671cd7e797acf8a178&hm=270262f7006a2d75e08aa0938e32a601",
+      "channel": "OPPO",
+      "is_beta": false
+    }
+  ],
+  "537415787": [
+    {
+      "version": "9.5.5.44900",
+      "platform": "Android",
+      "arch": "Pad",
+      "date": "2026-12-30",
+      "source_url": "https://storedl3.heytapdownload.com/apk/202612/29/55885857bf480396812aad72d7ce88f4.apk?sign=e282ad014caa0f696e658c3e6946f568&t=6B348AE0&m=be7478eceb1afb671cd7e797acf8a178&hm=270262f7006a2d75e08aa0938e32a601",
+      "channel": "OPPO",
+      "is_beta": false
+    }
   ]
 }
